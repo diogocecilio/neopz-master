@@ -585,6 +585,7 @@ if os.path.isdir(BAT):
 if os.path.isdir(FCB):
     fig, axs = plt.subplots(3, 2, figsize=(7.6, 10.), sharex=True, gridspec_kw=dict(width_ratios=[1.45, 1.]))
     DFS, DPA, n_ok = {"iii": [], "i": []}, [], 0
+    falta_vg, falta_cb = 0, 0  # as linhas do NeoPZ e os pontos do CODE_BRIGHT que ainda nao chegaram
     for k, s in enumerate(["f10", "f50", "f100"]):
         a1, a2 = axs[k]
         eixo(a1), eixo(a2)
@@ -594,6 +595,8 @@ if os.path.isdir(FCB):
                 pre = f"rah_{'i_' if m == 'i' else ''}{s}_{I:g}"
                 v = le_fs(f"vg_{m}_{s}_I{I:g}", pre + "_vg_fs.csv")
                 e = le_fs(f"cb_{m}_{s}_I{I:g}", pre + "_cb_fs.csv")
+                falta_vg += v is None
+                falta_cb += e is None
                 pv = pa_ar(v) if v is not None else None
                 pe = pa_ar(e, f"i_{s}_I{I:g}") if e is not None else None
                 if v is not None:
@@ -612,7 +615,10 @@ if os.path.isdir(FCB):
                     for t, fs, pa in zip(e["t_h"], e["FS"], pe):
                         j = np.nonzero(np.abs(v["t_h"] - t) < 1e-6)[0]
                         if len(j) and fs > 0 and v["FS"][j[0]] > 0:
-                            DFS[m].append((abs(fs - v["FS"][j[0]]), s, I, t))
+                            k, n = j[0], len(v["t_h"])
+                            a, b = max(k - 1, 0), min(k + 1, n - 1)
+                            der = (v["FS"][b] - v["FS"][a]) / (v["t_h"][b] - v["t_h"][a])  # dFS/dt (1/h) do NeoPZ
+                            DFS[m].append((abs(fs - v["FS"][j[0]]), s, I, t, der))
                             if m == "i":
                                 DPA.append((abs(pa - pv[j[0]]), s, I, t))
             a1.plot([], [], color=c, lw=1.6, label=f"{I:g} mm/h ({I / KSMM[s]:g} $k_s$)".replace(".", ","))
@@ -620,7 +626,7 @@ if os.path.isdir(FCB):
             ax.axvline(24, color=TINTA2, lw=0.8, ls=(0, (4, 3)))
             ax.set_xlim(0, 48.5), ax.set_xticks(range(0, 49, 6))
         a1.axhline(1., color=TINTA2, lw=0.6)
-        a1.set_ylim(0.4, 2.25), a2.set_ylim(0., 60.)
+        a1.set_ylim(0.4, 2.25), a2.set_ylim(0., 14.)
         a1.set_ylabel("FS", fontsize=9, color=TINTA)
         a2.set_ylabel("maior $p_a$ com ar livre (kPa)", fontsize=9, color=TINTA)
         a1.set_title(f"{NOMES[s]}, $k_s$ = {KSMM[s]:g} mm/h: o FS".replace(".", ","), fontsize=9, loc="left",
@@ -641,6 +647,13 @@ if os.path.isdir(FCB):
             NUM["cbFsMax" + nome] = vg(d[0], "%.3f")
             NUM["cbFsMaxCaso" + nome] = f"{NOMES[d[1]]} a {vg(d[2], '%g')}~mm/h, em {d[3]:g}~h"
             NUM["cbFsMed" + nome] = vg(np.mean([x[0] for x in DFS[m]]), "%.3f")
+            NUM["cbFsDer" + nome] = vg(abs(d[4]), "%.2f")  # o quanto o FS cai por hora onde a diferenca e maior
+            if abs(d[4]) > 0.:  # a diferenca como um atraso da frente (min)
+                NUM["cbFsAtraso" + nome] = "%.0f" % (60. * d[0] / abs(d[4]))
+            lentos = [x[0] for x in DFS[m] if abs(x[4]) < 0.02]
+            if lentos:  # fora das quedas rapidas (|dFS/dt| < 0,02 por hora)
+                NUM["cbFsLento" + nome] = vg(max(lentos), "%.3f")
+            NUM["cbFsN" + nome] = str(len(DFS[m]))
             print(f"Fig. 8 ({m}): |FS CB - FS NeoPZ| ate {d[0]:.4f} ({d[1]} {d[2]:g} mm/h, {d[3]:g} h), media "
                   f"{np.mean([x[0] for x in DFS[m]]):.4f} em {len(DFS[m])} instantes")
     if DPA:
@@ -648,6 +661,7 @@ if os.path.isdir(FCB):
         NUM["cbPaMax"], NUM["cbPaMaxCaso"] = vg(d[0], "%.1f"), f"{NOMES[d[1]]} a {vg(d[2], '%g')}~mm/h, em {d[3]:g}~h"
         print(f"Fig. 8 (i): |p_a max CB - NeoPZ| ate {d[0]:.2f} kPa ({d[1]} {d[2]:g} mm/h, {d[3]:g} h)")
     NUM["cbFigOk"] = str(n_ok)
+    NUM["cbFaltaVg"], NUM["cbFaltaCb"] = str(falta_vg), str(falta_cb)
     print("figura: cb_fig8;", n_ok, "rodadas do CODE_BRIGHT com FS")
 
 with open(os.path.join(AQUI, "numeros_cb.tex"), "w") as f:

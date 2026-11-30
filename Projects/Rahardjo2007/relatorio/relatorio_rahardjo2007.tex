@@ -1404,9 +1404,21 @@ A Fig.~\ref{fig:fsi} inteira são as 21 rodadas da Fig.~5 nos dois modelos. Para
   (\texttt{cluster/casos\_cb\_ext.txt} e \texttt{casos\_cb\_vg.txt}).
 \end{itemize}
 \IfFileExists{figs/cb_fig8.pdf}{%
-Na Fig.~\ref{fig:cbfig8}, os dois programas diferem no FS no máximo \cbFsMaxTres{} no (iii) (\cbFsMaxCasoTres) e
-\cbFsMaxUm{} no (i) (\cbFsMaxCasoUm); em média, \cbFsMedTres{} e \cbFsMedUm. A maior $p_a$ com ar livre
-(Seção~\ref{sec:cbar}) difere no máximo \cbPaMax~kPa (\cbPaMaxCaso).
+Na Fig.~\ref{fig:cbfig8}, com \cbFsNTres{} instantes no (iii) e \cbFsNUm{} no (i), os pontos do CODE\_BRIGHT caem
+sobre as linhas do NeoPZ:
+\begin{itemize}
+  \item \textbf{O FS} difere em média \cbFsMedTres{} no (iii) e \cbFsMedUm{} no (i). A maior diferença do (iii),
+  \cbFsMaxTres{} (\cbFsMaxCasoTres), cai na queda rápida do FS, que ali desce \cbFsDerTres{} por hora: equivale a um
+  atraso de \cbFsAtrasoTres~min da frente de umedecimento. Fora das quedas rápidas ($|\mathrm{d}FS/\mathrm{d}t| < 0{,}02$
+  por hora), a maior diferença é \cbFsLentoTres{} no (iii) e \cbFsLentoUm{} no (i) (\cbFsMaxCasoUm).
+  \item \textbf{A maior $p_a$ com ar livre} (Seção~\ref{sec:cbar}) difere no máximo \cbPaMax~kPa (\cbPaMaxCaso). Com o
+  $k_{ra}$ de Mualem, ela não passa de 13~kPa, contra até 56~kPa com o Brooks--Corey da Fig.~\ref{fig:fsi}.
+\ifnum\numexpr\cbFaltaVg+\cbFaltaCb\relax>0
+  \item \textbf{Ainda faltam} \cbFaltaVg{} linhas do NeoPZ e \cbFaltaCb{} rodadas do CODE\_BRIGHT, todas do (i), que
+  rodam de novo no fermi: as cinco da referência com o piso de $10^{-3}$, e o FS do $f_{10,-4}$ a 360 e 900~mm/h, que
+  só ficou completo depois do limite de 24~h por rodada.
+\fi
+\end{itemize}
 \begin{figure}[p]\centering
 \includegraphics[width=\textwidth]{figs/cb_fig8.pdf}
 \caption{A Fig.~\ref{fig:fsi} com o CODE\_BRIGHT, com as hipóteses comuns aos dois programas (van Genuchten e, no (i),
@@ -1421,8 +1433,10 @@ O modelo (iii) do NeoPZ reproduz a Série B: a Fig.~5, as Figs.~6 e 7 com a Eq.~
 no tamanho do erro de leitura das figuras, e as que têm padrão (o FS inicial 0,01 abaixo, o patamar saturado 0,016
 acima) vêm do método do fator (SRM contra Bishop) e da malha do fator, não do transiente. O transiente foi conferido
 com o CODE\_BRIGHT (Seção~\ref{sec:codebright}): com a mesma malha e o van Genuchten equivalente, o $p_w$ difere no
-máximo \cbMax~kPa. Com o ar ativo (Seção~\ref{sec:cbar}), o $p_w$ difere no máximo \arPwMax~kPa, o $p_a$ onde há ar
-livre \arPaMax~kPa e o FS \arFsUm; as hipóteses que o CODE\_BRIGHT impõe (van Genuchten, $k_{ra}$ de Mualem, esqueleto
+máximo \cbMax~kPa. \IfFileExists{figs/cb_fig8.pdf}{Nas rodadas da Fig.~\ref{fig:fsi} refeitas com ele
+(Seção~\ref{sec:cbfig8}), o FS difere em média \cbFsMedTres{} no (iii) e \cbFsMedUm{} no (i). }{}Com o ar ativo
+(Seção~\ref{sec:cbar}), o $p_w$ difere no máximo \arPwMax~kPa, o $p_a$ onde há ar livre \arPaMax~kPa e o FS \arFsUm; as
+hipóteses que o CODE\_BRIGHT impõe (van Genuchten, $k_{ra}$ de Mualem, esqueleto
 rígido) mudam o FS mais do que isso, até \arHipUm.
 
 O ar ativo (modelo (i)) muda a resposta de duas formas opostas. Nas chuvas médias, o ar comprimido levanta a poropressão
