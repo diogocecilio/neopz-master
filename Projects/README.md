@@ -12,6 +12,7 @@ plano de verificação tem agora o seu projeto, com testes Catch2 registrados no
 | `UnsatWaterPhase` | teste 2 | água com ar passivo e esqueleto rígido: Jacobiano, hidrostático, Gardner, balanço de massa, infiltração de Philip (Callari e Abati 2009) | 3 min |
 | `UnsatAirPhase` | teste 3 | água e ar com esqueleto rígido: Jacobiano, Boyle, limite de ar passivo, balanços | 3 s |
 | `UnsatCoupled` | testes 0 e 4 | Jacobiano completo com plasticidade, Terzaghi, Mandel, Liakopoulos | 3 min |
+| `UnsatAdensamento` | teste 5 | adensamento não saturado 1D com ar ativo (u, p_w, p_a) contra a solução exata do problema linearizado; convergência em h e Δt | 1 min 20 s |
 | `UnsatSRM` | teste 1a | redução de resistência no talude seco contra Bishop | 4 min |
 | `UnsatGIM` | teste 1b | aumento de gravidade no talude seco contra Bishop; efeito da sucção | 6 min |
 
@@ -52,6 +53,8 @@ Todos os testes rápidos passam. Detalhes no README de cada projeto e na Seção
 * Conservação: erro do balanço de água 2·10⁻¹⁴; massa de ar 8·10⁻¹⁶ (Boyle) e 5·10⁻¹⁶ (ar livre).
 * Infiltração de Philip (Callari e Abati 2009): frente a até 2,0 mm da solução semianalítica (elemento de 5 mm).
 * Terzaghi e Mandel: erro máximo de p/p₀ 0,0028 e 0,0038 (centro).
+* Adensamento não saturado com ar ativo (27/11/2026): erro máximo de Δp_w, Δp_a e do recalque de 0,002 a 0,005 da
+  resposta não drenada, com χ = 1 (o da chuva) e com χ = S_w; ordem 1 em Δt.
 * Liakopoulos (ar passivo): RMS da vazão 0,225·10⁻⁶ m/s e de p_w 0,44 kPa, contra 0,227 e 0,48 da solução de
   Callari e Abati (2009).
 * Talude seco, malha nf = 80 (52 422 equações): FS_SRM = 1,2109 e FS_GIM = 1,8146, contra 1,206 e 1,806 do Bishop

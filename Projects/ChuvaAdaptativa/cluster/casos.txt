@@ -1,0 +1,19 @@
+# casos.txt do ChuvaAdaptativa (rah.sbatch do Rahardjo2007: "<id> <opcoes>"; o rah.sbatch acrescenta saida=rah).
+# A malha do transiente refinada pelo indicador ZZ (2 niveis a partir da malha do Rahardjo2007; o FS nos instantes do
+# artigo em cada nivel), nos quatro casos em que (i) e (iii) mais diferem (Tabela modelo_i do relatorio): f10 a 900 mm/h
+# (+0,06), f50 a 18 (-0,34) e a 90 (+0,11), f100 a 5,4 (-0,37). Os do modelo i primeiro (os mais caros).
+# integral_*: a mesma coisa com a marcacao de Dorfler na integral no tempo do indicador (mais economica que a uniao).
+# grossa_*: a partir de uma malha grossa (colunas de 2,5 m, primeira camada com 2 % da altura: 784 triangulos), 4
+# niveis: o que o indicador refina sozinho
+i_f50_I18           solo=f50 I=18 modelo=i niveis=2 campos=6,24
+i_f100_I5.4         solo=f100 I=5.4 modelo=i niveis=2 campos=6,24
+i_f10_I900          solo=f10 I=900 modelo=i niveis=2 campos=6,24
+i_f50_I90           solo=f50 I=90 modelo=i niveis=2 campos=6,24
+grossa_i_f50_I18    solo=f50 I=18 modelo=i niveis=4 dx=2.5 eta0=0.02 r=1.3 etamax=0.1 campos=6,24
+integral_i_f50_I18  solo=f50 I=18 modelo=i niveis=2 marca=integral campos=6,24
+iii_f50_I18         solo=f50 I=18 modelo=iii niveis=2 campos=6,24
+iii_f100_I5.4       solo=f100 I=5.4 modelo=iii niveis=2 campos=6,24
+iii_f10_I900        solo=f10 I=900 modelo=iii niveis=2 campos=6,24
+iii_f50_I90         solo=f50 I=90 modelo=iii niveis=2 campos=6,24
+grossa_iii_f50_I18  solo=f50 I=18 modelo=iii niveis=4 dx=2.5 eta0=0.02 r=1.3 etamax=0.1 campos=6,24
+integral_iii_f50_I18 solo=f50 I=18 modelo=iii niveis=2 marca=integral campos=6,24

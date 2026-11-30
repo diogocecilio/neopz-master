@@ -42,6 +42,7 @@ add_subdirectory(UnsatMaterialPoint) # ponto material: leis hidraulicas, Bishop,
 add_subdirectory(UnsatWaterPhase)    # teste 2: agua com ar passivo e esqueleto rigido (Richards)
 add_subdirectory(UnsatAirPhase)      # teste 3: agua e ar com esqueleto rigido
 add_subdirectory(UnsatCoupled)       # testes 0 e 4: Jacobiano, Terzaghi, Mandel, Liakopoulos
+add_subdirectory(UnsatAdensamento)   # teste 5: adensamento nao saturado com ar ativo contra a solucao exata linearizada
 add_subdirectory(UnsatSRM)           # teste 1: reducao de resistencia em solo seco
 add_subdirectory(UnsatGIM)           # teste 1: aumento de gravidade em solo seco
 add_subdirectory(LearningTherzagui)  # projeto de estudo do autor: coluna de Terzaghi
@@ -53,6 +54,7 @@ add_subdirectory(Kang2020)          # Kang et al. 2020: talude infinito sob chuv
 add_subdirectory(Cho2016)           # Cho 2016: talude 2D sob chuva, so agua x agua-ar, FS pelo SRM
 add_subdirectory(Cho2020)           # Cho 2020: talude infinito com rocha rasa, coluna normal (fragilidade)
 add_subdirectory(Rahardjo2007)      # Rahardjo et al. 2007: Serie B (3 solos x 7 chuvas), modelos (iii), (ii) e (i), FS pelo SRM no tempo
+add_subdirectory(ChuvaAdaptativa)   # a malha do transiente da chuva refinada por indicador ZZ (p_w, p_a): o FS de (i) e (iii) contra a malha
 add_subdirectory(SlopeRandomField)    # talude de Rahardjo sob chuva com campos aleatorios (Karhunen-Loeve) e Monte Carlo
 add_subdirectory(KLCilindroMika)      # Karhunen-Loeve de Galerkin: meio cilindro de Mika et al. (2021) e talude de Ceron (2025)
 add_subdirectory(Common)             # biblioteca comum dos taludes (SlopeAnalysis: malhas hp, GIM e SRM) e teste dos metodos

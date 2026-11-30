@@ -1,0 +1,294 @@
+% relatorio_chuva_adaptativa.tex: a malha do transiente da chuva refinada por um indicador de erro (Projects/ChuvaAdaptativa).
+% Figuras, tabelas e numeros: gera_figuras.py (pilotos do PC em ~/projects/runs/chuva_adaptativa/piloto e, quando
+% houver, a campanha do fermi em .../fermi); ./gera.sh refaz tudo.
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazil]{babel}
+\usepackage{lmodern,amsmath,amssymb,booktabs,graphicx,geometry,caption,float,xcolor}
+\usepackage[hidelinks]{hyperref}
+\geometry{margin=2.3cm}
+\captionsetup{font=small}
+\emergencystretch=2em
+\providecommand{\versao}{}
+\IfFileExists{numeros.tex}{\input{numeros.tex}}{}
+\providecommand{\nFermi}{0}\providecommand{\dFSBaseTres}{--}\providecommand{\dFSBaseUm}{--}
+\providecommand{\dFSGrossaU}{--}\providecommand{\etaQuedaBaseTres}{--}\providecommand{\etaQuedaBaseUm}{--}
+\providecommand{\etaQuedaGrossaU}{--}\providecommand{\etaQuedaGrossaI}{--}\providecommand{\triBaseZero}{6860}
+\providecommand{\triBaseUmTres}{--}\providecommand{\triBaseUmUm}{--}
+
+\title{A malha do transiente da chuva refinada por um indicador de erro:\\ Zienkiewicz--Zhu e Dörfler no talude de
+Rahardjo et al.\ (2007)\\ \large relatório (\texttt{Projects/ChuvaAdaptativa})}
+\author{Diogo Cecílio}
+\date{\versao}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+No \texttt{Rahardjo2007} a malha do transiente da chuva é fixa, e o seu refinamento só tinha sido conferido no modelo
+(iii), só com a água. Aqui ela é refinada em níveis por um indicador de erro de Zienkiewicz--Zhu em $p_w$ e, no modelo
+(i), também em $p_a$, com a marcação de Dörfler de 65\,\%. Em cada nível o transiente roda de novo do zero, numa malha só
+para o transiente inteiro, refinada onde a frente passou.
+
+Os pilotos no PC (solo $f_{50,-5}$ a 18~mm/h, 24~h, o caso do $f_{50,-5}$ em que o ar mais baixa o FS) respondem à
+pergunta principal:
+\begin{itemize}
+  \item A partir da malha do Rahardjo2007, um nível de refinamento põe 80\,\% (iii) e 59\,\% (i) mais triângulos e reduz
+  o indicador de $p_w$ em \etaQuedaBaseTres\,\% e \etaQuedaBaseUm\,\%. O FS em 24~h muda \dFSBaseTres{} no (iii) e
+  \dFSBaseUm{} no (i), e a diferença entre os dois modelos ($-0{,}34$) muda 0,002. A diferença que o ar faz no FS não
+  vem da malha.
+  \item A partir de uma malha grossa (784 triângulos), o indicador põe sozinho os triângulos na frente de umedecimento,
+  na face e no pé. Com 27 mil equações o FS fica a 0,003 do da malha mais fina (55 mil). A marcação pela integral no
+  tempo é um pouco mais econômica que a união: o mesmo erro de $p_w$ com cerca de 25\,\% menos equações.
+  \item O indicador da pressão do ar não cai a partir da malha grossa: ele vai de 59 a 74~kPa. A $p_a$ tem uma camada
+  fina sob a superfície saturada, onde cai do ar preso (15 a 45~kPa) a zero, e o erro dela se concentra numa fileira de
+  triângulos. Na malha do Rahardjo2007, já fina junto à superfície, ele cai 21\,\%. Com $\chi = 1$ essa camada não
+  entra no FS.
+\end{itemize}
+A campanha do fermi (12 rodadas, 48~h, os quatro casos em que (i) e (iii) mais diferem) está pronta.
+\end{abstract}
+
+\tableofcontents
+
+\section{A pergunta}
+No \texttt{Rahardjo2007} a malha do transiente é fixa: camadas que seguem o terreno, colunas a cada 1~m, finas junto à
+superfície (a primeira com 0,3\,\% da altura da coluna), com \triBaseZero{} triângulos e 35\,018 equações. A malha do
+fator de segurança é outra e é adaptativa: refinada 4 vezes na banda plástica, em cada instante.
+
+A conferência de malha do relatório do Rahardjo2007, com a malha e o passo pela metade, mudou o FS em no máximo 0,008.
+Mas ela foi feita só no modelo (iii), em que só a água percola. No modelo (i), com o ar ativo, há um segundo campo,
+$p_a$, com as suas próprias regiões de gradiente forte. Daí as perguntas:
+\begin{itemize}
+  \item \textbf{quanto o FS, e a diferença entre o (i) e o (iii), dependem da malha do transiente?}
+  \item \textbf{um indicador de erro acha sozinho onde refinar,} partindo de uma malha grossa?
+\end{itemize}
+O título do artigo em preparação (\emph{An adaptive finite element fully coupled formulation for stability analysis of
+unsaturated soil slopes considering water-air flow caused by rainfall infiltration}) pede as duas respostas.
+
+O problema é o do Rahardjo2007, sem mudanças: o talude de 10~m a 45°, os três solos da Tabela~1 do artigo, a chuva de
+24~h, o estado inicial (nível d'água 5~m abaixo do pé, sucção limitada a 75~kPa) e o FS pelo SRM com as pressões
+congeladas. Os modelos são o (iii), esqueleto rígido e ar passivo, e o (i), acoplado e com o ar ativo, com $p_a = 0$ só
+na superfície. Com $\chi = 1$, o FS depende só de $p_w$. O ar entra no FS só pelo que faz com $p_w$.
+
+\section{O indicador e a marcação}
+\subsection{O indicador de Zienkiewicz--Zhu}
+As pressões são P1 em triângulos, e o gradiente $\nabla p_h$ é constante em cada triângulo $K$. O gradiente recuperado
+$G^*$ é, em cada vértice, a média dos gradientes dos triângulos vizinhos pesada pela área, interpolada linearmente em
+$K$. O indicador do triângulo é
+\begin{equation}
+\eta_K^2 = \int_K\left|G^*(p_h) - \nabla p_h\right|^2\mathrm d\Omega
+= \frac{|K|}{12}\left(\sum_{i=1}^3|\mathbf e_i|^2 + \Big|\sum_{i=1}^3\mathbf e_i\Big|^2\right),
+\qquad \mathbf e_i = G^*(\mathbf x_i) - \nabla p_h\big|_K,
+\end{equation}
+em que a segunda forma é a integral exata de um campo linear (a matriz de massa P1). O indicador global é
+$\eta = (\sum_K\eta_K^2)^{1/2}$, em kPa, comparável a $\|\nabla p_h\|_{L^2}$.
+
+O programa calcula o indicador para $p_w$ e, no modelo (i), também para $p_a$, a cada hora e nos instantes do FS.
+
+\subsection{A marcação de Dörfler}
+Em cada instante, os triângulos são ordenados por $\eta_K^2$, e o menor conjunto que soma $\theta = 0{,}65$ do total é
+marcado. É a fração do \texttt{TPZAdaptMesh} da cópia do NeoPZ de 2019 (\texttt{pz-autoadaptive}). Lá o erro de cada
+elemento vinha de uma malha local refinada (h/2 e $p+1$) resolvida em volta dele. Aqui ele vem da recuperação do
+gradiente, sem resolver nada: o custo é desprezível perto do transiente.
+
+\subsection{Uma malha por nível}
+A malha do nível $k+1$ divide os triângulos marcados pela bisseção conforme do \texttt{UnsatModel::RefinedGeoMesh}, a
+mesma do fator, que não deixa nós pendurados. Os de contorno acompanham as arestas. O transiente roda do zero em cada
+nível. Há duas regras para juntar os instantes:
+\begin{itemize}
+  \item \textbf{união} (o padrão): divide a união dos conjuntos marcados em todos os instantes. A malha fica fina onde
+  a frente passou em algum momento.
+  \item \textbf{integral} (\texttt{marca=integral}): uma marcação só, na integral no tempo de $\eta_K^2$ (trapézios nos
+  instantes). É o erro em $L^2(0, T)$ da seminorma $H^1$. Uma frente que passa depressa pesa pouco, e a malha cresce
+  menos.
+\end{itemize}
+A malha é uma só para o transiente inteiro de cada nível, e não há transferência de solução entre malhas. Uma malha que
+acompanha a frente no tempo, com projeção do estado (inclusive da memória dos pontos de integração), fica para depois.
+
+\section{As malhas adaptativas}
+\subsection{A partir da malha do Rahardjo2007}
+A Fig.~\ref{fig:malhasbase} mostra a malha do Rahardjo2007 (nível 0) e o nível 1 dos dois modelos. A união das
+marcações de hora em hora, até 24~h, refina três regiões:
+\begin{itemize}
+  \item \textbf{a faixa da frente de umedecimento} sob a crista e a face, até 6--8~m de profundidade;
+  \item \textbf{o pé e o terreno à direita dele}, onde a água empoça e a face de percolação aparece;
+  \item \textbf{o joelho da condição inicial:} a linha em que a sucção atinge o limite de 75~kPa, onde $p_w$ muda de
+  inclinação. É um detalhe do estado inicial, não da chuva, mas é um erro real da interpolação de $p_w$.
+\end{itemize}
+No (i) a frente desce menos (o ar a segura), e o nível 1 tem menos triângulos (\triBaseUmUm{} contra \triBaseUmTres).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/malhas_base.pdf}
+\caption{(a) A malha do transiente do Rahardjo2007 (nível 0) e o nível 1 refinado pela união das marcações de hora em
+hora até 24~h, (b) no modelo (iii) e (c) no (i); (d) o domínio todo do nível 1 do (i). Solo $f_{50,-5}$ a
+18~mm/h.}\label{fig:malhasbase}
+\end{figure}
+
+A Fig.~\ref{fig:indicador} mostra o indicador no nível 0, em 6 e 24~h, e os triângulos marcados em cada instante.
+\begin{itemize}
+  \item No (iii), o erro de $p_w$ fica na frente, que desce sob a crista e a face, e no joelho da condição inicial.
+  \item No (i), em 24~h, o erro de $p_w$ se concentra no pé, onde a água empoça (56 marcados).
+  \item O erro de $p_a$ fica em duas faixas: logo abaixo da superfície e no nível d'água, o topo da zona saturada. Nas
+  duas o ar perde a mobilidade ($k_{ra}$ cai ao piso) e $p_a$ muda de inclinação.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/indicador.pdf}
+\caption{O indicador $\eta_K^2$ (dividido pelo maior) no nível 0, em 6~h (em cima) e 24~h (embaixo): o de $p_w$ no
+(iii), o de $p_w$ no (i) e o de $p_a$ no (i). Contorno azul: os triângulos marcados no instante (65\,\% do erro);
+tracejado: $p_w = 0$.}\label{fig:indicador}
+\end{figure}
+
+\subsection{A partir de uma malha grossa}
+A malha grossa tem colunas de 2,5~m e a primeira camada com 2\,\% da altura da coluna, de 0,4 a 0,6~m (784 triângulos,
+4176 equações). Partindo dela, o indicador refaz sozinho o que a malha do Rahardjo2007 faz à mão
+(Figs.~\ref{fig:grossa} e~\ref{fig:grossaface}): camadas finas junto à superfície da crista, da face e do pé, e mais
+nada no fundo do maciço. A união refina mais (\triGrossaUDois{} triângulos no nível 2) que a integral
+(\triGrossaIDois). A integral concentra os triângulos na face e no pé, onde a frente fica mais tempo.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/malhas_grossa.pdf}
+\caption{A partir da malha grossa (modelo (i), $f_{50,-5}$ a 18~mm/h, 24~h): níveis 0 a 2 com a união das marcações
+(à esquerda) e com a marcação na integral no tempo (à direita).}\label{fig:grossa}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/malhas_grossa_face.pdf}
+\caption{O detalhe da face no nível 2 das duas regras.}\label{fig:grossaface}
+\end{figure}
+
+\section{Convergência}
+A Fig.~\ref{fig:conv} e a Tabela~\ref{tab:pilotos} juntam os quatro pilotos, contra o número de equações do transiente:
+\begin{itemize}
+  \item \textbf{O indicador de $p_w$} (a) cai em todas as sequências, com inclinação perto de $N_{eq}^{-1/2}$, a ótima
+  para gradientes P1 em 2D. Em 24~h:
+  \begin{itemize}
+    \item malha grossa com a união: \etaPwGrossaUZero, \etaPwGrossaUUm{} e \etaPwGrossaUDois~kPa;
+    \item malha base: \etaPwBaseTresZero{} para \etaPwBaseTresUm~kPa no (iii) e \etaPwBaseUmZero{} para
+    \etaPwBaseUmUm~kPa no (i).
+  \end{itemize}
+  A marcação pela integral chega a \etaPwGrossaIDois~kPa com \neqGrossaIDois{} equações. A união passa por
+  \etaPwGrossaUUm~kPa com \neqGrossaUUm{} e \etaPwGrossaUDois~kPa com \neqGrossaUDois. Interpolando, ela precisaria de
+  uns 21 mil para o erro da integral, cerca de 25\,\% mais.
+  \item \textbf{O indicador de $p_a$} (b) não cai a partir da malha grossa e cai na malha base (Seção~\ref{sec:ar}).
+  \item \textbf{O FS em 24~h} (c) converge para o da malha mais fina de cada modelo.
+  \begin{itemize}
+    \item No (i), a malha grossa dá \FSGrossaUZero, \FSGrossaUUm{} e \FSGrossaUDois. A malha base dá \FSBaseUmZero{} e
+    \FSBaseUmUm.
+    \item No (iii), \FSBaseTresZero{} e \FSBaseTresUm.
+  \end{itemize}
+  Na malha base o FS muda menos de 0,002 com o refinamento, nos dois modelos. A diferença (i) $-$ (iii) em 24~h vai de
+  $-0{,}341$ a $-0{,}344$.
+  \item \textbf{O nível d'água em 24~h} (d):
+  \begin{itemize}
+    \item no (iii), muda 3 a 3,5~cm na crista e no pé;
+    \item no (i), muda menos de 0,2~cm na crista. O ponto mais sensível é o meio da face: na malha base ele sobe
+    11~cm (\meioBaseUmZero{} para \meioBaseUmUm~m), e na grossa vem de baixo (\meioGrossaUZero, \meioGrossaUUm{} e
+    \meioGrossaUDois~m). O pé está alagado em todas as malhas: o nível chega à superfície.
+  \end{itemize}
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/convergencia.pdf}
+\caption{Convergência contra o número de equações do transiente: (a) o indicador global de $p_w$ em 24~h (cheio) e a raiz
+da média no tempo de $\eta^2$ (vazado); (b) o mesmo para $p_a$; (c) o FS em 24~h e (d) o nível d'água em 24~h, os dois
+contra o último nível da malha base do mesmo modelo.}\label{fig:conv}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/eta_tempo.pdf}
+\caption{O indicador global ao longo do transiente, em cada nível (linha cheia: nível 0; tracejada: 1; pontilhada: 2).
+O de $p_w$ começa no joelho da condição inicial e cai com a malha em todo instante.}\label{fig:etatempo}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Os pilotos ($f_{50,-5}$ a 18~mm/h, até 24~h, PC com 3 threads por rodada e 4 rodadas ao mesmo tempo). $\eta$:
+indicador global em 24~h; $\int\eta^2$: a integral no tempo. Crista e pé: o nível d'água em 24~h.}\label{tab:pilotos}
+\resizebox{\textwidth}{!}{\input{tab/pilotos.tex}}
+\end{table}
+
+\section{A camada da pressão do ar}\label{sec:ar}
+No modelo (i) o maior erro estimado é o de $p_a$, e ele se concentra junto à superfície (Fig.~\ref{fig:ar}):
+\begin{itemize}
+  \item Onde a chuva satura a superfície (a face, o pé e o terreno à direita, alagados em 24~h), $p_a = 0$ no contorno,
+  e o ar preso logo abaixo está a 15--45~kPa.
+  \item A $p_a$ cai a zero dentro da camada saturada. Nela $S_a = 0$, $k_{ra}$ está no piso ($10^{-4}$), e o
+  armazenamento do ar some.
+\end{itemize}
+A camada é mais fina que os triângulos da malha grossa. A queda fica sempre na primeira fileira de triângulos, e o
+gradiente cresce quando ela afina: o indicador de $p_a$ cresce com a malha (59, 60 e 74~kPa), e $\|\nabla p_a\|$ também
+(195, 210 e 235~kPa).
+Na malha do Rahardjo2007, com a primeira camada de 6 a 9~cm, o refinamento já o reduz (de \etaPaBaseUmZero{} para
+\etaPaBaseUmUm~kPa), embora $\|\nabla p_a\|$ ainda cresça um pouco (255 para 260~kPa).
+
+Três consequências:
+\begin{itemize}
+  \item \textbf{Sem efeito no FS.} Com $\chi = 1$, $p_a$ não entra no FS. O que importa é a $p_w$ abaixo da camada, e
+  ela converge.
+  \item \textbf{Malha.} Para o FS, o indicador de $p_a$ gasta triângulos à toa. A opção \texttt{ind=pw} usa só o de
+  $p_w$. A campanha usa os dois, porque a marcação de $p_a$ é menor que a de $p_w$. No nível 0 da malha base, a
+  mediana é de 48 triângulos por instante na $p_a$ contra 373 na $p_w$.
+  \item \textbf{Para o artigo:} a camada é física (o ar preso sob a superfície saturada) e mostra por que uma malha
+  fixa e grossa junto à superfície subestima o gradiente do ar. Uma malha que acompanhasse a camada no tempo, ou um
+  indicador ponderado pelo efeito no FS (orientado ao objetivo), resolveria isso.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figs/camada_ar.pdf}
+\caption{A pressão do ar em 24~h na malha grossa (nível 0, em cima) e no nível 2 da união (embaixo), com o indicador de
+$p_a$ à direita. Vermelho: $p_w = 0$; azul: os triângulos com 65\,\% do erro, todos na primeira fileira sob a superfície
+saturada.}\label{fig:ar}
+\end{figure}
+
+\section{A campanha no fermi}
+A campanha (\texttt{cluster/casos.txt}, 12 rodadas) repete o refinamento nos quatro casos em que o (i) e o (iii) mais
+diferem no relatório do Rahardjo2007:
+\begin{itemize}
+  \item $f_{10,-4}$ a 900~mm/h ($+0{,}06$);
+  \item $f_{50,-5}$ a 18~mm/h ($-0{,}34$) e a 90~mm/h ($+0{,}11$);
+  \item $f_{100,-6}$ a 5,4~mm/h ($-0{,}37$).
+\end{itemize}
+Cada caso roda nos dois modelos, com 2 níveis a partir da malha do Rahardjo2007, até 48~h, com o FS nos instantes do
+artigo. Mais quatro rodadas no $f_{50,-5}$ a 18~mm/h: a marcação \texttt{integral} (2 níveis) e a malha grossa
+(4 níveis), nos dois modelos.
+
+A campanha tem build e bin próprios e usa o \texttt{rah.sbatch} do Rahardjo2007 com o nome de job \texttt{chuvaAd}
+(3 nós, 4 processos de 5 threads). Com a etapa~2 do Rahardjo2007 rodando, os jobs esperam na fila.
+Ela ainda não foi lançada. Os comandos estão no \texttt{README.md} do projeto. Quando os dados chegarem
+(\texttt{cluster/baixar.sh}), este relatório ganha o FS mínimo de 0 a 48~h por nível, nos dois modelos e nos quatro
+casos, e a diferença (i) $-$ (iii) por nível.
+\ifnum\nFermi>0
+\begin{table}[H]
+\centering
+\caption{A campanha do fermi: o FS mínimo (0--48~h) por caso e nível.}\label{tab:fermi}
+\input{tab/fermi.tex}
+\end{table}
+\fi
+
+\section{Conclusões parciais}
+\begin{itemize}
+  \item O indicador de Zienkiewicz--Zhu com a marcação de Dörfler de 65\,\% acha sozinho onde refinar o transiente da
+  chuva: a frente de umedecimento, o pé alagado, o joelho da condição inicial e, no (i), a camada do ar sob a superfície.
+  \item Partindo de uma malha grossa, ele refaz a estrutura da malha do Rahardjo2007 e chega ao FS dela (a 0,003) com
+  menos equações.
+  \item No caso piloto, a malha do Rahardjo2007 já está convergida nos dois modelos. Um nível a mais muda o FS em menos
+  de 0,002 e a diferença (i) $-$ (iii) em 0,002, contra os $-0{,}34$ do efeito do ar.
+  \item O erro estimado de $p_a$ não converge numa malha estática grossa, por causa da camada do ar preso.
+  \item Próximos passos:
+  \begin{itemize}
+    \item a campanha do fermi, nos quatro casos e até 48~h;
+    \item decidir se o artigo usa \texttt{ind=pw} ou um indicador orientado ao FS;
+    \item uma malha que acompanhe a frente no tempo, com projeção do estado entre malhas.
+  \end{itemize}
+\end{itemize}
+
+\end{document}
