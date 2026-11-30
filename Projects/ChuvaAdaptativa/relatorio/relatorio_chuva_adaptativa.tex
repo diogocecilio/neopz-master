@@ -13,6 +13,11 @@
 \providecommand{\versao}{}
 \IfFileExists{numeros.tex}{\input{numeros.tex}}{}
 \providecommand{\nFermi}{0}\providecommand{\dFSBaseTres}{--}\providecommand{\dFSBaseUm}{--}
+\providecommand{\dNivTres}{--}\providecommand{\dNivUm}{--}\providecommand{\dDifMax}{--}\providecommand{\grossaTres}{--}
+\providecommand{\grossaUm}{--}\providecommand{\grossaEqTres}{--}\providecommand{\grossaEqUm}{--}
+\providecommand{\baseDoisTres}{--}\providecommand{\baseDoisUm}{--}\providecommand{\baseDoisEqTres}{--}
+\providecommand{\baseDoisEqUm}{--}\providecommand{\intEqTres}{--}\providecommand{\intEqUm}{--}
+\providecommand{\intDFSTres}{--}\providecommand{\intDFSUm}{--}
 \providecommand{\dFSGrossaU}{--}\providecommand{\etaQuedaBaseTres}{--}\providecommand{\etaQuedaBaseUm}{--}
 \providecommand{\etaQuedaGrossaU}{--}\providecommand{\etaQuedaGrossaI}{--}\providecommand{\triBaseZero}{6860}
 \providecommand{\triBaseUmTres}{--}\providecommand{\triBaseUmUm}{--}
@@ -46,7 +51,9 @@ pergunta principal:
   triângulos. Na malha do Rahardjo2007, já fina junto à superfície, ele cai 21\,\%. Com $\chi = 1$ essa camada não
   entra no FS.
 \end{itemize}
-A campanha do fermi (12 rodadas, 48~h, os quatro casos em que (i) e (iii) mais diferem) está pronta.
+A campanha do fermi confirma o piloto nos quatro casos em que (i) e (iii) mais diferem, até 48~h: dois níveis de
+refinamento mudam o FS mínimo no máximo \dNivTres{} no (iii) e \dNivUm{} no (i), e a diferença (i) $-$ (iii) no máximo
+\dDifMax. A malha do Rahardjo2007 está convergida nos dois modelos.
 \end{abstract}
 
 \tableofcontents
@@ -262,16 +269,33 @@ artigo. Mais quatro rodadas no $f_{50,-5}$ a 18~mm/h: a marcação \texttt{integ
 (4 níveis), nos dois modelos.
 
 A campanha tem build e bin próprios e usa o \texttt{rah.sbatch} do Rahardjo2007 com o nome de job \texttt{chuvaAd}
-(3 nós, 4 processos de 5 threads). Com a etapa~2 do Rahardjo2007 rodando, os jobs esperam na fila.
-Ela ainda não foi lançada. Os comandos estão no \texttt{README.md} do projeto. Quando os dados chegarem
-(\texttt{cluster/baixar.sh}), este relatório ganha o FS mínimo de 0 a 48~h por nível, nos dois modelos e nos quatro
-casos, e a diferença (i) $-$ (iii) por nível.
+(3 nós, 4 processos de 5 threads). Os comandos estão no \texttt{README.md} do projeto.
 \ifnum\nFermi>0
+Ela rodou em 30/11/2026: as 12 rodadas terminaram sem erro, de 1,2 a 6,5~h cada (Tabela~\ref{tab:fermi}).
+\begin{itemize}
+  \item \textbf{A malha do Rahardjo2007 está convergida.} Nos quatro casos, dois níveis de refinamento (até 6 vezes
+  mais equações) mudam o FS mínimo no máximo \dNivTres{} no (iii) e \dNivUm{} no (i).
+  \item \textbf{O efeito do ar não depende da malha.} A diferença (i) $-$ (iii) muda no máximo \dDifMax{} de um nível
+  a outro (Tabela~\ref{tab:fermidif}), contra efeitos de $-0{,}37$ a $+0{,}11$.
+  \item \textbf{A malha grossa chega ao mesmo FS.} No $f_{50,-5}$ a 18~mm/h, quatro níveis a partir dela dão
+  \grossaTres{} no (iii) e \grossaUm{} no (i) (\grossaEqTres{} e \grossaEqUm{} equações), contra \baseDoisTres{} e
+  \baseDoisUm{} no nível 2 da malha base.
+  \item \textbf{A marcação integral é mais econômica.} No mesmo caso, o nível 2 dela tem \intEqTres{} e \intEqUm{}
+  equações, contra \baseDoisEqTres{} e \baseDoisEqUm{} da união, e o FS fica a \intDFSTres{} (iii) e \intDFSUm{} (i).
+\end{itemize}
 \begin{table}[H]
 \centering
 \caption{A campanha do fermi: o FS mínimo (0--48~h) por caso e nível.}\label{tab:fermi}
 \input{tab/fermi.tex}
 \end{table}
+\begin{table}[H]
+\centering
+\caption{A diferença (i) $-$ (iii) no FS mínimo, por nível de refinamento.}\label{tab:fermidif}
+\input{tab/fermi_dif.tex}
+\end{table}
+\else
+Ela ainda não rodou. Quando os dados chegarem (\texttt{cluster/baixar.sh}), este relatório ganha o FS mínimo de 0 a
+48~h por nível, nos dois modelos e nos quatro casos, e a diferença (i) $-$ (iii) por nível.
 \fi
 
 \section{Conclusões parciais}
@@ -280,12 +304,13 @@ casos, e a diferença (i) $-$ (iii) por nível.
   chuva: a frente de umedecimento, o pé alagado, o joelho da condição inicial e, no (i), a camada do ar sob a superfície.
   \item Partindo de uma malha grossa, ele refaz a estrutura da malha do Rahardjo2007 e chega ao FS dela (a 0,003) com
   menos equações.
-  \item No caso piloto, a malha do Rahardjo2007 já está convergida nos dois modelos. Um nível a mais muda o FS em menos
-  de 0,002 e a diferença (i) $-$ (iii) em 0,002, contra os $-0{,}34$ do efeito do ar.
+  \item A malha do Rahardjo2007 já está convergida nos dois modelos. No piloto, um nível a mais muda o FS em menos de
+  0,002 e a diferença (i) $-$ (iii) em 0,002, contra os $-0{,}34$ do efeito do ar. Na campanha do fermi, nos quatro
+  casos e até 48~h, dois níveis mudam o FS mínimo no máximo \dNivUm{} e a diferença (i) $-$ (iii) no máximo
+  \dDifMax.
   \item O erro estimado de $p_a$ não converge numa malha estática grossa, por causa da camada do ar preso.
   \item Próximos passos:
   \begin{itemize}
-    \item a campanha do fermi, nos quatro casos e até 48~h;
     \item decidir se o artigo usa \texttt{ind=pw} ou um indicador orientado ao FS;
     \item uma malha que acompanhe a frente no tempo, com projeção do estado entre malhas.
   \end{itemize}

@@ -87,6 +87,12 @@ saturada, e cai 21% na malha base.
 
 ## Campanha no fermi (`cluster/`)
 
+**Resultado (30/11/2026, 12 rodadas sem erro, 1,2 a 6,5 h cada; relatório, Seção 6):** a malha do Rahardjo2007 está
+convergida. Nos quatro casos, até 48 h, dois níveis (até 6 vezes mais equações) mudam o FS mínimo no máximo 0,002 no
+(iii) e 0,003 no (i); a diferença (i) − (iii) muda no máximo 0,004, contra efeitos de −0,37 a +0,11. A malha grossa,
+com 4 níveis, chega a 1,4815 (iii) e 1,1375 (i), contra 1,4815 e 1,1372 da base. A marcação integral faz o mesmo com
+cerca de 40 % das equações da união.
+
 `casos.txt` tem 12 rodadas:
 - **4 casos × 2 modelos:** os quatro em que (i) e (iii) mais diferem no relatório: f10 a 900 mm/h, f50 a 18 e a 90,
   f100 a 5,4. Cada um com 2 níveis a partir da malha do Rahardjo2007.

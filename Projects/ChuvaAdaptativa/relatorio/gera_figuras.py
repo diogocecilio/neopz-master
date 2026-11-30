@@ -376,6 +376,44 @@ if camp:
             cc = c.replace('_', r'\_')
             f.write(f"{cc} & {n} & {e} & {virgula(fs, '%.4f')} & {t:g}\\\\\n")
         f.write("\\bottomrule\n\\end{tabular}\n")
+    # o resumo: quanto o FS minimo muda de nivel a nivel nos quatro casos, a diferenca (i) - (iii) por nivel, a malha
+    # grossa contra a base e a marcacao integral contra a uniao
+    fsmin = {(c, n): (e, fs) for c, n, e, fs, t in linhas}
+    casos = [("f10_I900", "$f_{10,-4}$ a 900~mm/h"), ("f50_I18", "$f_{50,-5}$ a 18~mm/h"),
+             ("f50_I90", "$f_{50,-5}$ a 90~mm/h"), ("f100_I5.4", "$f_{100,-6}$ a 5,4~mm/h")]
+    dniv, ddif, lin_d = {"iii": [], "i": []}, [], []
+    for chave, nome in casos:
+        difs = []
+        for n in (0, 1, 2):
+            for m in ("iii", "i"):
+                if (f"{m}_{chave}", n) in fsmin and (f"{m}_{chave}", 0) in fsmin:
+                    dniv[m].append(abs(fsmin[(f"{m}_{chave}", n)][1] - fsmin[(f"{m}_{chave}", 0)][1]))
+            a, b = fsmin.get((f"i_{chave}", n)), fsmin.get((f"iii_{chave}", n))
+            difs.append(a[1] - b[1] if a and b else None)
+        ok = [d for d in difs if d is not None]
+        if len(ok) > 1:
+            ddif.append(max(ok) - min(ok))
+        lin_d.append((nome, difs))
+    with open(os.path.join(TAB, "fermi_dif.tex"), "w") as f:
+        f.write("\\begin{tabular}{lrrr}\n\\toprule\ncaso & nível 0 & nível 1 & nível 2\\\\\n\\midrule\n")
+        for nome, difs in lin_d:
+            f.write(nome + " & " + " & ".join("--" if d is None else virgula(d, "%+.3f") for d in difs) + "\\\\\n")
+        f.write("\\bottomrule\n\\end{tabular}\n")
+    for m, nome in (("iii", "Tres"), ("i", "Um")):
+        if dniv[m]:
+            num["dNiv" + nome] = virgula(max(dniv[m]), "%.3f")
+        g = [k for k in fsmin if k[0] == f"grossa_{m}_f50_I18"]
+        b2 = fsmin.get((f"{m}_f50_I18", 2))
+        if g and b2:
+            k = max(g, key=lambda x: x[1])
+            num["grossa" + nome], num["grossaEq" + nome] = virgula(fsmin[k][1], "%.4f"), f"{fsmin[k][0]:,}".replace(",", ".")
+            num["baseDois" + nome], num["baseDoisEq" + nome] = virgula(b2[1], "%.4f"), f"{b2[0]:,}".replace(",", ".")
+        it = fsmin.get((f"integral_{m}_f50_I18", 2))
+        if it and b2:
+            num["intEq" + nome], num["intDFS" + nome] = f"{it[0]:,}".replace(",", "."), virgula(abs(it[1] - b2[1]), "%.4f")
+    if ddif:
+        num["dDifMax"] = virgula(max(ddif), "%.3f")
+    print("campanha:", {k: v for k, v in num.items() if k.startswith(("dNiv", "grossa", "baseDois", "intEq", "intDFS", "dDif"))})
 
 with open(os.path.join(AQUI, "numeros.tex"), "w") as f:
     for k, v in num.items():
