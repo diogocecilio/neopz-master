@@ -19,7 +19,7 @@
 // Uso: Rahardjo2007 [solo=f10|f50|f100] [I=<mm/h>] [modelo=iii|ii|i] [E=2e4] [nu=0.3] [tempos=artigo|<k>h|t1,...]
 //                   [horas=48] [dt=0.1] [nref=4] [fs0=0.8] [dx=1] [eta0=0.003] [r=1.15] [etamax=0.025] [saida=rah]
 //                   [so_transiente=0|1] [grava_malha=<prefixo>] [campos=t1,t2,...] [chuva=24] [kramin=1e-4]
-//                   [a=<kPa>] [ks=<m/s>]
+//                   [a=<kPa>] [ks=<m/s>] [newton_verbose=<h>]
 //   I: a intensidade (mm/h; padrao 1 k_s do solo); tempos: os instantes do FS (artigo: os da Fig. 5, 0, 1, 2, 3, 6, 12,
 //   24, 28, 32, 40 e 48 h; <k>h: de k em k horas ate horas; ou a lista); dt: o passo do transiente (h); nref: os niveis
 //   do refinamento adaptativo do fator; dx, eta0, r, etamax: a malha do transiente (colunas a cada dx m; camadas em
@@ -33,7 +33,22 @@
 //   chuva: a duracao da chuva (h; o artigo usa 24 h em todas as series); kramin: o piso de k_ra no modelo i (o padrao
 //   da TPZUnsaturatedHydraulics, 1e-4); a, ks: o a de Fredlund-Xing (kPa) e o k_s (m/s) no lugar dos do solo (o nome
 //   vira a<a>_ks<ks>; os outros parametros sao os da Tabela 1, iguais nos tres solos); succao: o limite da succao
-//   inicial (kPa; 75 no artigo; um valor grande tira o limite: hidrostatica ate a superficie)
+//   inicial (kPa; 75 no artigo; um valor grande tira o limite: hidrostatica ate a superficie); newton_verbose=<h>: as
+//   iteracoes do Newton do transiente a partir do instante h (diagnostico)
+//   As hipoteses do artigo, para testes (os padroes sao os do artigo e do relatorio):
+//   retencao=fx|vg [avg=<1/kPa>] [nvg=<n>]: a curva de retencao, Fredlund-Xing (o padrao) ou van Genuchten (S_wr = 0);
+//     krw=potencia|mualem: k_rw = S_e^4 (Leong e Rahardjo; o padrao) ou Mualem-van Genuchten (com o n do vg), tabelado
+//     ate S_e = 1 - vg_tab (MualemTabelado.h, fecho reta; vg_tab=1e-3) por causa de n < 2; kra=bc|mualem: k_ra de
+//     Brooks-Corey (lambda = 3; o padrao) ou de Mualem-van Genuchten (so no modelo i)
+//   chi=constante|sw: chi = tan(phi^b)/tan(phi') (o padrao, com phib=26: chi = 1) ou chi = S_w; phib=<graus>
+//   gama=constante|mistura [gamas=<kN/m3>]: 20 kN/m3 em todo o dominio (o padrao) ou (1 - n) gamma_s + n S_w gamma_w
+//     (gamma_s padrao 28,34: 20 kN/m3 saturado)
+//   chuva_vertical=0|1: a chuva por metro de superficie inclinada (o padrao, o unit flux do SEEP/W) ou por metro de
+//     projecao horizontal
+//   rotulo=<texto>: acrescentado ao prefixo dos arquivos (_<rotulo>)
+//   externo=<prefixo>: o FS com as pressoes de outro programa (o CODE_BRIGHT da verificacao), sem o transiente: em cada
+//     instante de tempos le <prefixo>_<t>h.csv (cabecalho e linhas x,y,p_w,p_a em kPa, os nos da malha do transiente;
+//     p_a so no modelo i) e roda o mesmo fator; grava <pre>_fs.csv
 // Saidas: <pre>_fs.csv (FS, niveis do refinamento, pressoes, nivel d'agua na crista, no meio da face e no pe, categoria
 //   da Tabela 3, tempos, p_a) e <pre>_nivel.csv (o nivel d'agua de metro em metro em cada instante do FS), com <pre> =
 //   <saida>_<solo>_<I> no modelo iii e <saida>_<modelo>_<solo>_<I> nos outros, mais _D<chuva> se a chuva nao e de 24 h
@@ -44,6 +59,7 @@
 
 #include "HPMaterial.h"
 #include "LayerGMesh.h"
+#include "MualemTabelado.h"
 #include "PointLocator.h"
 #include "RainTransient.h"
 #include "UnsatAnalysis.h"
@@ -66,6 +82,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <set>
 #include <sstream>
@@ -122,9 +139,27 @@ struct Opcoes {
     std::vector<REAL> campos; // instantes em que grava o campo de p_w e a malha final do fator
     REAL chuva = 24.;         // a duracao da chuva (h)
     REAL kraMin = 1.e-4;      // o piso de k_ra (o padrao da TPZUnsaturatedHydraulics)
+    REAL verboseDesde = -1.;  // >= 0: as iteracoes do Newton do transiente a partir desse instante (h), para diagnostico
     REAL aSolo = -1., ksSolo = -1.; // > 0: no lugar do a e do k_s do solo
     REAL succao = 75.;        // o limite da succao inicial (kPa; o artigo usa 75)
+    // as hipoteses do artigo (os padroes sao os dele)
+    std::string retencao = "fx";   // fx (Fredlund-Xing) ou vg (van Genuchten, com avg e nvg)
+    REAL avg = -1., nvg = -1.;     // van Genuchten: alpha (1/kPa) e n
+    std::string krw = "potencia";  // potencia (k_s S_e^4) ou mualem (Mualem-van Genuchten tabelado)
+    std::string kra = "bc";        // bc (Brooks-Corey) ou mualem (Mualem-van Genuchten do ar)
+    REAL vgTab = 1.e-3;            // o teto S_e = 1 - eps do Mualem tabelado
+    bool chiSw = false;            // chi = S_w (no lugar de tan(phi^b)/tan(phi'))
+    REAL phib = 26.;               // graus
+    bool mistura = false;          // peso (1 - n) gamma_s + n S_w gamma_w
+    REAL gamas = -1.;              // gamma_s (kN/m3; < 0: o que da 20 kN/m3 saturado)
+    bool chuvaVertical = false;    // a chuva por metro de projecao horizontal
+    std::string rotulo;            // acrescentado ao prefixo
+    std::string externo;           // o FS com as pressoes de outro programa: <externo>_<t>h.csv (sem o transiente)
 };
+
+// as hipoteses que o Material le (o fator e o transiente usam o mesmo material); preenchidas no main
+static Opcoes gHip;
+static TabelaVG gTabVG; // o k_r de Mualem tabelado (krw=mualem)
 
 static std::vector<REAL> Lista(const std::string &s) {
     std::vector<REAL> v;
@@ -163,9 +198,23 @@ static Opcoes LeOpcoes(int argc, char **argv) {
         else if (k == "campos") op.campos = Lista(v);
         else if (k == "chuva") op.chuva = std::stod(v), ok = op.chuva > 0.;
         else if (k == "kramin") op.kraMin = std::stod(v), ok = op.kraMin > 0. && op.kraMin < 1.;
+        else if (k == "newton_verbose") op.verboseDesde = std::stod(v), ok = op.verboseDesde >= 0.;
         else if (k == "a") op.aSolo = std::stod(v), ok = op.aSolo > 0.;
         else if (k == "ks") op.ksSolo = std::stod(v), ok = op.ksSolo > 0.;
         else if (k == "succao") op.succao = std::stod(v), ok = op.succao > 0.;
+        else if (k == "retencao") op.retencao = v, ok = v == "fx" || v == "vg";
+        else if (k == "avg") op.avg = std::stod(v), ok = op.avg > 0.;
+        else if (k == "nvg") op.nvg = std::stod(v), ok = op.nvg > 1.;
+        else if (k == "krw") op.krw = v, ok = v == "potencia" || v == "mualem";
+        else if (k == "kra") op.kra = v, ok = v == "bc" || v == "mualem";
+        else if (k == "vg_tab") op.vgTab = std::stod(v), ok = op.vgTab >= 1.e-5 && op.vgTab <= 0.1;
+        else if (k == "chi") op.chiSw = v == "sw", ok = v == "sw" || v == "constante";
+        else if (k == "phib") op.phib = std::stod(v), ok = op.phib > 0. && op.phib <= 26.;
+        else if (k == "gama") op.mistura = v == "mistura", ok = v == "mistura" || v == "constante";
+        else if (k == "gamas") op.gamas = std::stod(v), ok = op.gamas > 0.;
+        else if (k == "chuva_vertical") op.chuvaVertical = std::stoi(v) != 0;
+        else if (k == "rotulo") op.rotulo = v, ok = !v.empty();
+        else if (k == "externo") op.externo = v, ok = !v.empty();
         else ok = false;
         if (!ok) {
             std::fprintf(stderr, "opcao invalida: %s\n", argv[i]);
@@ -180,6 +229,15 @@ static Opcoes LeOpcoes(int argc, char **argv) {
         op.solo.nome = nm;
     }
     if (op.I < 0.) op.I = op.solo.ks * 3.6e6;
+    if (op.retencao == "vg" && !(op.avg > 0. && op.nvg > 1.)) {
+        std::fprintf(stderr, "retencao=vg: de avg (1/kPa) e nvg (> 1)\n");
+        std::exit(1);
+    }
+    if ((op.krw == "mualem" || op.kra == "mualem") && op.retencao != "vg") {
+        std::fprintf(stderr, "krw=mualem e kra=mualem usam o n do van Genuchten: retencao=vg avg=... nvg=...\n");
+        std::exit(1);
+    }
+    if (op.gamas < 0.) op.gamas = (20. - 0.45 * 9.81) / (1. - 0.45); // 20 kN/m3 saturado (n = 0,45)
     if (op.tempos_txt == "artigo") op.tempos = {0, 1, 2, 3, 6, 12, 24, 28, 32, 40, 48};
     else if (op.tempos_txt.back() == 'h') {
         const REAL k = std::stod(op.tempos_txt.substr(0, op.tempos_txt.size() - 1));
@@ -218,27 +276,41 @@ TPZGeoMesh *TriGMesh(const std::vector<std::vector<REAL>> &points, int ref);
 // ---- 2. o material (o MaterialRahardjo do rahardjo.cpp): Mohr-Coulomb associado; Fredlund-Xing com C(psi) = 1, n = m
 // = 1 e theta_s = 0,45; k_w = k_s Theta^4; ar passivo; chi = tan(phi^b)/tan(phi') = 1 (a parcela da succao da Eq. 5 do
 // artigo); sem acoplamento: no transiente so a agua percola (esqueleto parado) e no fator as pressoes ficam congeladas
+// as leis hidraulicas (retencao, k_rw e k_ra) das opcoes
+static TPZUnsaturatedHydraulics Hidraulica(const RainData &r, REAL kraMin = 1.e-4) {
+    TPZUnsaturatedHydraulics h;
+    if (gHip.retencao == "vg") { // as hipoteses (retencao=vg, krw=, kra=): os padroes sao os do artigo
+        h.fRetention = TPZUnsaturatedHydraulics::EVanGenuchten;
+        h.fAVG = gHip.avg, h.fBVG = gHip.nvg, h.fSwr = 0.;
+    } else {
+        h.fRetention = TPZUnsaturatedHydraulics::EFredlundXing;
+        h.fA = r.aFX, h.fN = r.nFX, h.fM = r.mFX;
+    }
+    h.fKrw = TPZUnsaturatedHydraulics::EPowerLaw;
+    h.fPower = r.power;
+    if (gHip.krw == "mualem") UsaTabela(h, gTabVG); // Mualem-van Genuchten tabelado ate S_e = 1 - eps
+    h.fKra = gHip.kra == "mualem" ? TPZUnsaturatedHydraulics::EMualemAir
+                                  : TPZUnsaturatedHydraulics::EBrooksCorey; // o ar fica passivo nos modelos iii e ii
+    h.fKraMin = kraMin;                               // o piso de k_ra (so conta no i)
+    return h;
+}
+
 static TUnsatHP *Material(const RainData &r, REAL kraMin = 1.e-4) {
     const SoloComum s;
     TPZElasticResponse ER;
     ER.SetEngineeringData(s.E, s.nu);
     auto *mat = new TUnsatHP(matSolo);
     mat->SetPlasticModel(TMC(TPZYCMohrCoulombPV2(s.phi, s.phi, s.c, ER), ER));
-    TPZUnsaturatedHydraulics h;
-    h.fRetention = TPZUnsaturatedHydraulics::EFredlundXing;
-    h.fA = r.aFX, h.fN = r.nFX, h.fM = r.mFX;
-    h.fKrw = TPZUnsaturatedHydraulics::EPowerLaw;
-    h.fPower = r.power;
-    h.fKra = TPZUnsaturatedHydraulics::EBrooksCorey; // o ar fica passivo (p_a = 0) nos modelos iii e ii
-    h.fKraMin = kraMin;                               // o piso de k_ra (so conta no i)
-    mat->SetHydraulics(h);
-    mat->SetBishop(TUnsat::EChiConstant, std::tan(r.phib) / std::tan(s.phi));
+    mat->SetHydraulics(Hidraulica(r, kraMin));
+    if (gHip.chiSw) mat->SetBishop(TUnsat::EChiSaturation);
+    else mat->SetBishop(TUnsat::EChiConstant, std::tan(r.phib) / std::tan(s.phi));
     mat->SetPorosity(r.n);
     mat->SetBiot(1., 0.);
     mat->SetWaterBulkModulus(r.Kw);
     mat->SetConductivity(r.ks, gammaW, 1.e-3 / 1.8e-5);
     mat->SetAir(1.2 * 9.81e-3, 101.325);
-    mat->SetUnitWeight(s.gamma);
+    if (gHip.mistura) mat->SetUnitWeightMixture(gHip.gamas);
+    else mat->SetUnitWeight(s.gamma);
     mat->SetLumpedStorage(true);
     mat->SetHydroMechanicalCoupling(false);
     return mat;
@@ -352,6 +424,118 @@ static void GravaMalha(TPZGeoMesh *g, const std::string &arq) {
     }
 }
 
+// o prefixo dos arquivos de saida: <saida>[_<modelo>]_<solo>_<I>[_D<chuva>][_kra<piso>][_semlimite][_<rotulo>]
+static std::string Prefixo(const Opcoes &op) {
+    char sI[32], sD[32], sK[32];
+    std::snprintf(sI, sizeof sI, "%g", op.I);
+    std::snprintf(sD, sizeof sD, "_D%g", op.chuva);
+    std::snprintf(sK, sizeof sK, "_kra%g", op.kraMin);
+    return op.saida + (op.modelo == "iii" ? "" : "_" + op.modelo) + "_" + op.solo.nome + "_" + sI +
+           (op.chuva != 24. ? sD : "") + (op.kraMin != 1.e-4 ? sK : "") + (op.succao != 75. ? "_semlimite" : "") +
+           (op.rotulo.empty() ? "" : "_" + op.rotulo);
+}
+
+// ---- 5. o FS com as pressoes de outro programa (externo=<prefixo>): em cada instante de tempos le <prefixo>_<t>h.csv
+// (x,y,p_w,p_a em kPa, um no da malha do transiente por linha) e roda o mesmo fator. Os nos sao achados pela coluna
+// (as colunas da malha estao em x inteiro) e pelo y mais proximo, a menos de 1 mm (o arquivo pode ter as coordenadas
+// com 6 algarismos); todos os nos dos triangulos tem de vir no arquivo
+// a maior p_a com ar livre: S_a >= 0,1 % (na zona saturada o p_a e so a variavel do sistema, sem ar) e fora das
+// laterais (no topo do trecho com p_w fixa, a p_w presa ao nivel inicial deixa p_a > p_w sem que haja ar ali)
+static REAL PaLivre(const TPZUnsaturatedHydraulics &h, TPZGeoMesh *gm, const std::vector<REAL> &pw,
+                    const std::vector<REAL> &pa) {
+    REAL m = 0.;
+    for (size_t i = 0; i < pa.size() && i < pw.size() && int64_t(i) < gm->NNodes(); i++) {
+        const REAL x = gm->NodeVec()[i].Coord(0);
+        if (x < 1.e-6 || x > xFim - 1.e-6 || pa[i] <= pw[i]) continue;
+        REAL S, G;
+        h.Retention(pa[i] - pw[i], S, G);
+        if (1. - S >= 1.e-3) m = std::max(m, pa[i]);
+    }
+    return m;
+}
+
+static int FatorExterno(const Opcoes &op, const RainData &r) {
+    std::unique_ptr<TPZGeoMesh> gm(MalhaTransiente(op.dx, op.eta0, op.r, op.etamax));
+    const PointLocator loc(gm.get());
+    std::map<int64_t, std::vector<std::pair<REAL, int64_t>>> coluna; // x arredondado (mm) -> (y, no) em ordem
+    std::set<int64_t> usados;                                        // os nos dos triangulos
+    for (TPZGeoEl *gel : gm->ElementVec()) {
+        if (!gel || gel->Dimension() != 2) continue;
+        for (int i = 0; i < gel->NCornerNodes(); i++) usados.insert(gel->NodeIndex(i));
+    }
+    for (int64_t no : usados) {
+        const TPZGeoNode &nd = gm->NodeVec()[no];
+        coluna[std::llround(nd.Coord(0) * 1.e3)].push_back({nd.Coord(1), no});
+    }
+    for (auto &[x, v] : coluna) std::sort(v.begin(), v.end());
+    const std::string pre = Prefixo(op);
+    std::ofstream ff(pre + "_fs.csv");
+    ff << "t_h,FS,niveis,pw_min,pw_max,pa_min,pa_max,s_fator,pa_livre\n";
+    std::printf("  o FS com as pressoes de %s_<t>h.csv (%zu nos)\n", op.externo.c_str(), usados.size());
+    std::printf("  %5s %8s %8s %8s %8s %8s\n", "t(h)", "FS", "pw min", "pw max", "pa max", "s fator");
+    for (REAL t : op.tempos) {
+        char tt[32];
+        std::snprintf(tt, sizeof tt, "%g", t);
+        const std::string arq = op.externo + "_" + tt + "h.csv";
+        std::ifstream f(arq);
+        if (!f) {
+            std::fprintf(stderr, "sem o arquivo %s\n", arq.c_str());
+            return 1;
+        }
+        std::vector<REAL> pw(gm->NNodes(), 0.), pa;
+        if (op.ArAtivo()) pa.assign(gm->NNodes(), 0.);
+        std::set<int64_t> lidos;
+        std::string linha;
+        std::getline(f, linha); // o cabecalho
+        while (std::getline(f, linha)) {
+            if (linha.empty()) continue;
+            std::replace(linha.begin(), linha.end(), ',', ' ');
+            std::stringstream ss(linha);
+            REAL x, y, p, a = 0.;
+            if (!(ss >> x >> y >> p)) continue;
+            ss >> a;
+            const auto c = coluna.find(std::llround(x * 1.e3));
+            int64_t no = -1;
+            if (c != coluna.end()) {
+                const auto &v = c->second;
+                auto it = std::lower_bound(v.begin(), v.end(), std::make_pair(y, int64_t(-1)));
+                REAL melhor = 1.e-3;
+                for (auto j = (it == v.begin() ? it : it - 1); j != v.end() && j <= it; ++j)
+                    if (std::abs(j->first - y) < melhor) melhor = std::abs(j->first - y), no = j->second;
+            }
+            if (no < 0) {
+                std::fprintf(stderr, "%s: nenhum no da malha em (%g, %g)\n", arq.c_str(), x, y);
+                return 1;
+            }
+            pw[no] = p;
+            if (!pa.empty()) pa[no] = a;
+            lidos.insert(no);
+        }
+        if (lidos.size() != usados.size()) {
+            std::fprintf(stderr, "%s: %zu nos lidos, a malha tem %zu\n", arq.c_str(), lidos.size(), usados.size());
+            return 1;
+        }
+        REAL pmin = 1.e30, pmax = -1.e30, amin = 0., amax = 0.;
+        for (int64_t no : usados) {
+            pmin = std::min(pmin, pw[no]), pmax = std::max(pmax, pw[no]);
+            if (!pa.empty()) amin = std::min(amin, pa[no]), amax = std::max(amax, pa[no]);
+        }
+        const REAL alivre = PaLivre(Hidraulica(r), gm.get(), pw, pa); // os nos fora da malha tem p_w = p_a = 0: ficam de fora
+        const auto tf = std::chrono::steady_clock::now();
+        std::vector<REAL> niveis;
+        const REAL fs = Fator(r, loc, pw, pa, op.fs0, op.nref, niveis);
+        const double sF = std::chrono::duration<double>(std::chrono::steady_clock::now() - tf).count();
+        std::string nv;
+        for (REAL v : niveis) nv += (nv.empty() ? "" : ";") + std::to_string(v);
+        ff << t << "," << fs << "," << nv << "," << pmin << "," << pmax << "," << amin << "," << amax << "," << sF << ","
+           << alivre << "\n";
+        ff.flush();
+        std::printf("  %5g %8.4f %8.2f %8.2f %8.2f %8.1f\n", t, fs, pmin, pmax, amax, sF);
+        std::fflush(stdout);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     using Clock = std::chrono::steady_clock;
     const auto t0 = Clock::now();
@@ -363,8 +547,12 @@ int main(int argc, char **argv) {
         return 0;
     }
     const Solo &s = op.solo;
+    gHip = op;
+    if (op.krw == "mualem") gTabVG = MualemTabelado(op.nvg, 0., op.avg, op.vgTab, EFechoVG::Reta);
     RainData r;
     r.aFX = s.a, r.ks = s.ks;
+    r.phib = op.phib * M_PI / 180.;
+    r.rainVertical = op.chuvaVertical;
     r.intensity = op.I, r.duration = op.chuva;
     r.suctionMax = op.succao;
     r.dt = op.dt, r.dtMin = op.dt / 64.;
@@ -376,7 +564,22 @@ int main(int argc, char **argv) {
                 : op.Acoplado() ? ": acoplado, ar passivo" : ": esqueleto rigido, ar passivo");
     if (op.Acoplado()) std::printf("  esqueleto elastico: E = %g kPa, nu = %g\n", op.E, op.nu);
     if (op.ArAtivo()) std::printf("  ar: piso de k_ra = %g\n", op.kraMin);
+
     std::printf("  SRM: peso com F = %g, %d niveis adaptativos\n", op.fs0, op.nref);
+    std::printf("  hipoteses: retencao %s", op.retencao == "vg" ? "van Genuchten" : "Fredlund-Xing");
+    if (op.retencao == "vg") std::printf(" (alpha = %g 1/kPa, n = %g)", op.avg, op.nvg);
+    std::printf(", k_rw %s, k_ra %s, chi %s, peso %s, chuva %s\n",
+                op.krw == "mualem" ? "Mualem-van Genuchten (tabelado)" : "S_e^4",
+                op.kra == "mualem" ? "Mualem-van Genuchten" : "Brooks-Corey",
+                op.chiSw ? "= S_w" : (op.phib == 26. ? "= 1 (phi^b = phi')" : "= tan(phi^b)/tan(phi')"),
+                op.mistura ? "da mistura" : "constante (20 kN/m3)", op.chuvaVertical ? "vertical" : "normal a face");
+    if (op.mistura) std::printf("  gamma_s = %g kN/m3 (saturado: %g)\n", op.gamas, 0.55 * op.gamas + 0.45 * gammaW);
+    if (op.phib != 26.) std::printf("  phi^b = %g graus: chi = %g\n", op.phib, std::tan(r.phib) / std::tan(26. * M_PI / 180.));
+    if (op.krw == "mualem")
+        std::printf("  Mualem tabelado: eps = %g, psi_c = %.4g kPa, k_c = %.4f, erro maximo %.3f%%\n", gTabVG.eps,
+                    gTabVG.psiC, gTabVG.kC, 100. * gTabVG.erroMax);
+
+    if (!op.externo.empty()) return FatorExterno(op, r); // o FS com as pressoes de outro programa, sem o transiente
 
     // transiente: no iii so a agua, com u e p_a presos; nos acoplados u (so os apoios presos) e, no i, p_a (presa so
     // na superficie)
@@ -401,17 +604,10 @@ int main(int argc, char **argv) {
     }
     const PointLocator loc(mT.GeoMesh());
 
-    char sI[32];
-    std::snprintf(sI, sizeof sI, "%g", op.I);
-    char sD[32], sK[32];
-    std::snprintf(sD, sizeof sD, "_D%g", op.chuva);
-    std::snprintf(sK, sizeof sK, "_kra%g", op.kraMin);
-    const std::string pre = op.saida + (op.modelo == "iii" ? "" : "_" + op.modelo) + "_" + s.nome + "_" + sI +
-                            (op.chuva != 24. ? sD : "") + (op.kraMin != 1.e-4 ? sK : "") +
-                            (op.succao != 75. ? "_semlimite" : "");
+    const std::string pre = Prefixo(op);
     std::ofstream ff(pre + "_fs.csv"), fn(pre + "_nivel.csv");
     ff << "t_h,FS,niveis,pw_min,pw_max,nos_face,infiltrado_m3m,nivel_crista,nivel_meio,nivel_pe,categoria,passos,"
-          "s_transiente,s_fator,s_total,pa_min,pa_max\n";
+          "s_transiente,s_fator,s_total,pa_min,pa_max,pa_livre\n";
     fn << "t_h,x,y_nivel\n";
     std::printf("  %5s %8s %8s %8s %8s %6s %7s %7s %7s %4s %8s %8s\n", "t(h)", "FS", "pw min", "pw max", "pa max", "face",
                 "crista", "meio", "pe", "cat", "s fator", "s total");
@@ -419,6 +615,7 @@ int main(int argc, char **argv) {
     for (REAL t : op.tempos) {
         if (t > 0.) {
             const auto ta = Clock::now();
+            if (op.verboseDesde >= 0. && t > op.verboseDesde) aT.SetVerbose(1); // newton_verbose=: as iteracoes
             const bool ok = chuva.AdvanceTo(t);
             sTrans += std::chrono::duration<double>(Clock::now() - ta).count();
             if (!ok) {
@@ -455,10 +652,11 @@ int main(int argc, char **argv) {
         std::string nv;
         for (REAL x : niveis) nv += (nv.empty() ? "" : ";") + std::to_string(x);
         const auto pr = chuva.PressureRange(), pra = chuva.AirPressureRange();
+        const REAL paLivre = PaLivre(Hidraulica(r), mT.GeoMesh(), pw, pa);
         const std::string cat = Categoria(nC, nM, nP);
         ff << t << "," << fs << "," << nv << "," << pr.first << "," << pr.second << "," << chuva.FaceNodes() << ","
            << chuva.Infiltrated() << "," << nC << "," << nM << "," << nP << "," << cat << "," << chuva.Steps() << ","
-           << sTrans << "," << sF << "," << sT << "," << pra.first << "," << pra.second << "\n";
+           << sTrans << "," << sF << "," << sT << "," << pra.first << "," << pra.second << "," << paLivre << "\n";
         ff.flush(), fn.flush();
         std::printf("  %5g %8.4f %8.2f %8.2f %8.2f %6zu %7.2f %7.2f %7.2f %4s %8.1f %8.1f\n", t, fs, pr.first, pr.second,
                     pra.second, chuva.FaceNodes(), nC, nM, nP, cat.c_str(), sF, sT);
