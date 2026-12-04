@@ -1,0 +1,126 @@
+Rahardjo (2007), Serie B: solo coluvio (a = 8.98 kPa, k_s = 3e-05 m/s), I_r = 54 mm/h (0.5 k_s) por 24 h, transiente ate 48 h (dt = 0.1 h), modelo (i): acoplado, ar ativo (p_a = 0 so na superficie)
+  esqueleto elastico: E = 20000 kPa, nu = 0.3
+  ar: piso de k_ra = 0.0001
+  solo: coluvio sobre o granito de Hong Kong (Fredlund e Rahardjo 1993, Sec. 11.3); Fredlund-Xing a = 8.98 kPa, n = 1, m = 0.723; theta_s = 0.41; c' = 10 kPa, phi' = 35 graus, gamma = 19.6 kN/m3
+  SRM: peso com F = 0.8, 4 niveis adaptativos
+  hipoteses: retencao Fredlund-Xing, k_rw S_e^4, k_ra Brooks-Corey, chi = 1 (phi^b = phi'), peso constante, chuva normal a face
+  formulacao: variante caulinita; grao caulinita (caulinita, a argila dos solos residuais de granito e gnaisse (Mavko et al. 2009)): K_s = 1.5e+06 kPa, K = 16666.7 kPa, r = K/K_s = 0.0111, alpha = 0.988889, eta = (alpha - n)/K_s = 3.86e-07 1/kPa
+  termos do gradiente da massa especifica: c_w = 1 (q_w . grad p_w / K_w), c_a = 1 (q_a . grad p_a / p_abs)
+void TPZAnalysis::SetCompMeshInit(TPZCompMesh*, bool) optimizing bandwidth
+void TPZAnalysis::SetCompMeshInit(TPZCompMesh*, bool) optimizing bandwidth finished
+  malha do transiente: 7098 elementos, 35018 equacoes
+  linha de controle x = 20 m: 50 nos
+  linha de controle x = 35 m: 50 nos
+  tensoes nas verticais: equilibrio quase elastico (196 lados de triangulos, 35018 equacoes, resistencia / 0.1)
+   t(h)       FS   pw min   pw max   pa max   face  crista    meio      pe  cat  s fator  s total
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 6.47196e-13
+  tensoes: elastico (sqrt(J2(eps_p)) ate 4.47e-18)
+inserting uniform refpattern: triangle
+inserting uniform refpattern: line
+      0   2.9068   -75.00   195.33     0.00      0   16.23   15.61   15.00   IV     29.6     32.3
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.64065e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.02502e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.04189e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.04616e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.01974e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.06124e-12
+      6   1.8340   -44.01   195.33    15.77      0   17.09   16.87   17.24   IV     19.1    194.1
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.02588e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.91265e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.00214e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 1.02518e-12
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.79601e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.66166e-13
+     12   1.3416   -14.37   195.33    34.60     51   19.38   25.00   20.00   II     16.4    451.5
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.62168e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.9464e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.59372e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.43685e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.6247e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.57059e-13
+     18   1.2574     0.00   198.24    41.98     71   30.00   25.00   20.00    I     15.0    632.6
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.39818e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.96301e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.49089e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.39393e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.4797e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.59595e-13
+     24   1.2225     0.00   203.50    45.19     71   30.00   25.00   20.00    I     12.6    783.9
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.06982e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.31295e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.22191e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.19394e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 9.2296e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.90079e-13
+     30   1.6577   -37.01   199.63    34.81      0   21.44   20.66   19.60   IV     17.0    947.2
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.64824e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.47026e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.40907e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.36241e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 8.27185e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.70382e-13
+     36   1.8273   -53.64   198.48    30.14      0   20.91   20.21   19.24   IV     17.0   1096.9
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.80077e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.95006e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.57657e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.69295e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.36345e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.18611e-13
+     42   1.9453   -65.67   197.62    26.30      0   20.61   19.91   18.97   IV     22.3   1253.9
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.46408e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.33177e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.24169e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.1292e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 7.45141e-13
+    Newton (lambda = 1): iteracao 0  |R|/|fbar| = 1
+    Newton (lambda = 1): iteracao 1  |R|/|fbar| = 6.96763e-13
+     48   2.0383   -74.45   196.58    22.70      0   20.29   19.61   18.71   IV     15.0   1389.3
+  CSV: rft_caulinita_fs.csv, rft_caulinita_nivel.csv; transiente 1177.1 s, total 1389.3 s

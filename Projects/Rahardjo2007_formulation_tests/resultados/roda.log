@@ -1,0 +1,40 @@
+Verificacao do TUnsatCompleto (os termos do gradiente da massa especifica)
+1. Teste de Taylor do jacobiano (ordem 2 esperada; faixa nao saturada, K_w = 1000 kPa, dt = 600 s)
+        c_w      c_a  ordem min    mediana
+          0        1     2.0000     2.0001 ok
+          1        1     2.0000     2.0001 ok
+       1000        1     2.0000     2.0000 ok
+          0        0     2.0000     2.0001 ok
+          0      101     1.9999     2.0001 ok
+       1000      -99     2.0000     2.0000 ok
+2. Colunas 1D permanentes, sem gravidade (kPa; h = 0,2 e 0,1 m): o erro da media de cada vertical de nos
+   (converge com h^2) e, como informacao, o maior erro nos nos (o modo xadrez da faixa, de ordem h)
+   (com c = 1 a solucao exata se afasta da reta ate 1.250 kPa na agua e 8.260 kPa no ar)
+     fase      c  media h=0,2  media h=0,1    razao      nos h=0,1
+     agua      0    2.842e-14    2.842e-14     1.00      2.842e-14 ok
+     agua      1    1.746e-06    3.784e-07     4.61      1.018e-04 ok
+       ar      0    1.444e-07    1.444e-07     1.00      1.444e-07 ok
+       ar      1    1.117e-03    2.445e-04     4.57      1.995e-03 ok
+       ar      2    1.013e-02    2.210e-03     4.58      9.505e-03 ok
+VERIFICACAO OK
+./figs/linhas_termos.pdf
+./figs/pontos_termos.pdf
+./figs/linhas_chi.pdf
+./figs/pontos_chi.pdf
+./figs/linhas_graos.pdf
+./figs/pontos_graos.pdf
+./figs/linhas_tempo_completo.pdf
+./figs/diferencas.pdf
+./resumo.csv
+id              FS0     FS24     FS48    FSmin  max|dFS|  max|dpw|  max|dpa|  pa_max   inf24
+completo    2.09799  1.13870  1.59911  1.13870                                 46.33  30.017
+sem_w       2.09799  1.13870  1.59910  1.13870  7.08e-06  5.25e-04  4.96e-04   46.33  30.017
+sem_a       2.09799  1.14696  1.60255  1.14696  1.16e-02  8.61e-01  1.14e+00   46.22  30.104
+sem_wa      2.09799  1.14696  1.60254  1.14696  1.16e-02  8.61e-01  1.14e+00   46.22  30.104
+sw          1.86567  1.06527  1.51312  1.06527  2.32e-01  4.64e-01  3.29e-01   46.39   29.99
+sw_sem_wa   1.86567  1.07505  1.51763  1.07505  2.32e-01  5.76e-01  1.01e+00   46.27  30.078
+se          1.86567  1.06527  1.51312  1.06527  2.32e-01  4.64e-01  3.29e-01   46.39   29.99
+arenito     2.09799  1.13857  1.59911  1.13857  1.31e-04  1.10e-02  8.44e-03   46.34  30.016
+organico    2.09799  1.13840  1.59913  1.13840  5.49e-04  3.59e-02  2.75e-02   46.34  30.014
+caulinita   2.09799  1.13829  1.59916  1.13829  1.19e-03  7.26e-02  5.55e-02   46.35  30.011
+artigo      2.09799  1.13872  1.59910  1.13872  2.68e-05  3.22e-03  2.09e-03   46.33  30.017

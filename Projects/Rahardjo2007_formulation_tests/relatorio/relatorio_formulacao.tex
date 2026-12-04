@@ -1,0 +1,751 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[tableposition=top]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\pabs}{p_{\mathrm{abs}}}
+\newcommand{\FS}{\mathrm{FS}}
+\newcommand{\Div}{\nabla\cdot}
+\newcommand{\var}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}
+
+\title{O modelo completo das Eqs.~7.5 e 7.6 no talude de Rahardjo et al.\ (2007):\\
+o que cada simplificação do artigo muda no fator de segurança\\[2pt]
+\large projeto \texttt{Projects/Rahardjo2007\_formulation\_tests} do NeoPZ}
+\author{}
+\date{03/12/2026}
+
+\begin{document}
+\maketitle
+
+\section*{Resumo}
+O modelo (i) do artigo (acoplado, com ar ativo) simplifica as equações de balanço de massa em três pontos:
+\begin{itemize}
+\item grãos incompressíveis;
+\item $\chi=1$ na tensão efetiva de Bishop;
+\item sem o termo $\mathbf q_w\cdot\nabla p_w/K_w$.
+\end{itemize}
+Este relatório mede o que cada simplificação muda no fator de segurança (FS) do talude da Série B de Rahardjo et al.\
+(2007). O modelo completo tem todos os termos das Eqs.~7.5 e 7.6 de \texttt{formulacao/balanco\_massa}. Também se
+mede o termo do ar, $\mathbf q_a\cdot\nabla p_a/\pabs$, que o artigo já inclui.
+
+O caso principal é o solo f50 com chuva de 18~mm/h ($0{,}5\,k_s$) por 24~h, simulado até 48~h, com o FS calculado de 6
+em 6~h. A Seção~\ref{sec:hk} repete a comparação em dois solos residuais de Hong Kong do livro de Fredlund e Rahardjo
+(1993), também com chuva de $0{,}5\,k_s$: um granito completamente decomposto (CDG) e um colúvio. Foram 10 rodadas por
+solo e mais uma da caulinita com $K_s=21$~GPa em cada um, 33 ao todo, todas no PC. Os resultados:
+\begin{itemize}
+\item \textbf{Termo da água}, $\mathbf q_w\cdot\nabla p_w/K_w$: muda o FS em cerca de $10^{-5}$ nos três solos.
+Desprezá-lo, como no artigo, está certo.
+\item \textbf{Termo do ar}, $\mathbf q_a\cdot\nabla p_a/\pabs$: muda o FS em até $0{,}012$ no f50, $0{,}008$ no colúvio
+e $0{,}002$ no CDG. O peso acompanha o $p_a$ máximo: 46, 45 e 10~kPa. O sinal depende do solo e do instante. No f50 e
+no CDG, tirar o termo aumenta o FS, contra a segurança. No colúvio, aumenta no começo da chuva e diminui depois de
+24~h, porque sem o termo entra mais água. O artigo já tem esse termo.
+\item \textbf{$\chi$ de Bishop}: é a hipótese que mais pesa nos três solos. Com $\chi=S_w$, o FS inicial cai $0{,}23$
+no f50, $0{,}81$ no CDG e $0{,}59$ no colúvio; em 24~h, cai $0{,}07$, $0{,}18$ e $0{,}05$. O efeito é maior nos solos
+residuais porque eles são mais secos ($S_w=0{,}46$ e $0{,}53$ a 75~kPa, contra $0{,}70$ no f50) e têm $\phi'$ maior.
+$\chi=S_e$ dá exatamente o mesmo que $\chi=S_w$, porque as curvas de retenção usadas não têm saturação residual.
+\item \textbf{Grãos}: as pressões mudam em proporção a $\Delta r=r-r_{\mathrm{quartzo}}$, com $r=K/K_s$. O FS do nível
+de malha fixa do SRM também, fora alguns saltos. A caulinita com $K_s=1{,}5$~GPa, o módulo de um agregado poroso, muda
+o FS no máximo
+$1{,}2\cdot10^{-3}$, o que já está na resolução do cálculo do FS (Seção~\ref{sec:resolucao}). Com os 21~GPa de uma
+argila, muda $2\cdot10^{-5}$ no f50 e $1\cdot10^{-5}$ nos solos de Hong Kong. As pressões dessa rodada saíram como as
+retas dos outros grãos previam, a menos de 1\,\%.
+\end{itemize}
+Assim, no f50, o modelo (i) do artigo e o modelo completo com grãos de quartzo diferem em menos de $3\cdot10^{-5}$ no
+FS. A hipótese que pesa é $\chi=1$, e ela pesa mais nos solos residuais, mais secos.
+
+\section{O modelo completo e as hipóteses do artigo}\label{sec:modelo}
+Em termos das pressões, os balanços de massa da água e do ar são (\texttt{balanco\_massa}, Eqs.~7.1 a 7.3)
+\begin{align}
+&\alpha S_w\dot\varepsilon_v+C_{ww}\dot p_w+C_{wa}\dot p_a+\Div\mathbf q_w
++c_w\,\frac{\mathbf q_w\cdot\nabla p_w}{K_w}=s_w,\label{eq:w}\\
+&\alpha S_a\dot\varepsilon_v+C_{aw}\dot p_w+C_{aa}\dot p_a+\Div\mathbf q_a
++c_a\,\frac{\mathbf q_a\cdot\nabla p_a}{\pabs}=s_a,\label{eq:a}
+\end{align}
+com os coeficientes de armazenamento
+\begin{equation}\label{eq:C}
+\begin{aligned}
+C_{ww}&=\frac{nS_w}{K_w}+n\Gamma+\eta S_w\chi_w, &\qquad C_{wa}&=-n\Gamma+\eta S_w\chi_a,\\
+C_{aw}&=-n\Gamma+\eta S_a\chi_w, &\qquad C_{aa}&=\frac{nS_a}{\pabs}+n\Gamma+\eta S_a\chi_a .
+\end{aligned}
+\end{equation}
+Os símbolos:
+\begin{itemize}
+\item $p_c=p_a-p_w$ é a sucção, $\Gamma=-\mathrm dS_w/\mathrm dp_c$ é a capacidade de retenção e
+$\pabs=p_a+p_{\mathrm{atm}}$;
+\item $\alpha=1-K/K_s$ e $\eta=(\alpha-n)/K_s$, em que $K=E/[3(1-2\nu)]$ é o módulo volumétrico do esqueleto e $K_s$
+o dos grãos;
+\item $p_B=\chi p_w+(1-\chi)p_a$ é a pressão de Bishop, e $\chi_w=\partial p_B/\partial p_w$ e
+$\chi_a=\partial p_B/\partial p_a$ são os coeficientes tangentes. Com $\chi$ constante, $\chi_w=\chi$ e $\chi_a=1-\chi$.
+Com $\chi=S_w$, $\chi_w=S_w-\Gamma p_c$ e $\chi_a=S_a+\Gamma p_c$.
+\end{itemize}
+O NeoPZ resolve a forma fraca dessas equações (Eqs.~7.5 e 7.6) junto com o equilíbrio, em que a tensão total é
+$\boldsymbol\sigma=\boldsymbol\sigma'-\alpha p_B\mathbf m$.
+
+Os dois termos com os fatores $c_w$ e $c_a$ vêm da variação da massa específica dos fluidos ao longo do fluxo:
+\begin{gather*}
+\frac{\Div(\rho_\pi\mathbf q_\pi)}{\rho_\pi}=\Div\mathbf q_\pi+\frac{\mathbf q_\pi\cdot\nabla\rho_\pi}{\rho_\pi},\\
+\frac{\nabla\rho_w}{\rho_w}=\frac{\nabla p_w}{K_w}\ \text{(água)},\qquad
+\frac{\nabla\rho_a}{\rho_a}=\frac{\nabla p_a}{\pabs}\ \text{(ar, gás ideal isotérmico)}.
+\end{gather*}
+No modelo completo, $c_w=c_a=1$. Os fatores servem para ligar e desligar cada termo. A Tabela~\ref{tab:hip} mostra o
+que o artigo simplifica e como cada hipótese é ligada no driver.
+
+\begin{table}[ht]
+\centering\small
+\caption{As hipóteses do modelo (i) do artigo e do modelo completo.}\label{tab:hip}
+\begin{tabular}{llll}
+\toprule
+ & modelo (i) do artigo & modelo completo & opção do driver\\
+\midrule
+grãos & incompressíveis: $\alpha=1$, $\eta=0$ & $\alpha=1-K/K_s$, $\eta=(\alpha-n)/K_s$ & \var{grao=}, \var{Ks=}\\
+$\chi$ de Bishop & $1$ & $1$, $S_w$ ou $S_e$ & \var{chi=}\\
+$\mathbf q_w\cdot\nabla p_w/K_w$ & sem ($c_w=0$) & com ($c_w=1$) & \var{termo\_w=}\\
+$\mathbf q_a\cdot\nabla p_a/\pabs$ & com ($c_a=1$) & com ($c_a=1$) & \var{termo\_a=}\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{O tamanho dos dois termos.}
+\begin{itemize}
+\item \textbf{Água.} $|\mathbf q_w|\,|\nabla p_w|/K_w\lesssim k_s\gamma_w/K_w=10^{-5}\cdot10/2{,}2\cdot10^{6}
+\approx5\cdot10^{-11}$~1/s. A infiltração dá $\Div\mathbf q_w\sim10^{-6}$~1/s ($I_r=5\cdot10^{-6}$~m/s em alguns
+metros de solo). O termo é, portanto, cerca de $10^{-5}$ do balanço.
+\item \textbf{Ar.} No f50 a 18~mm/h, $p_a$ chega a 46~kPa em 24~h. Do ar comprimido até a superfície, a massa
+específica do ar varia cerca de 30\,\% ($46/147$). O termo tem esse peso no balanço do ar.
+\end{itemize}
+
+\paragraph{Os grãos.} A Tabela~\ref{tab:graos} mostra os quatro grãos estudados; a caulinita entra com dois valores de
+$K_s$. Os $K_s$ do quartzo, do querogênio e da caulinita vêm da Tab.~A.4.1 de Mavko et al.\ (2009, pp.~458--461), e o
+do arenito, da Tab.~C.1 de Wang (2000). Todos foram conferidos nas fontes. Três observações:
+\begin{itemize}
+\item \textbf{Quartzo.} A Tab.~A.4.1 tem quatro linhas para o quartzo, de $36{,}5$ a $37{,}9$~GPa. Os 37~GPa são os
+de Carmichael (1989).
+\item \textbf{Arenito.} Com os poros ligados, o grão de arenito é quartzo: os $K_s'$ dos arenitos da Tab.~C.1 de Wang
+(2000) ficam entre 31 e 42~GPa. Por isso o arenito entra como um fragmento com os poros fechados, com o módulo
+drenado do arenito Berea.
+\item \textbf{Caulinita.} Os $1{,}5$~GPa vêm de Woeber et al.\ (1963), citado na Tab.~A.4.1.
+\begin{itemize}
+\item A densidade dada na mesma linha é $1{,}58$~g/cm$^3$, mas a do mineral é cerca de $2{,}6$~g/cm$^3$. A medida foi
+feita numa amostra porosa: $1{,}5$~GPa é o módulo do agregado, não o do grão sólido.
+\item A mesma referência dá valores baixos para outros minerais; a augita, por exemplo, aparece com $13{,}5$~GPa,
+contra $94{,}1$ de outra fonte.
+\item É o menor valor de argila da tabela. As ``Gulf clays'', extrapoladas de rochas argilosas para 100\,\% de argila,
+têm 21 e 25~GPa, com densidades de 2,6 e 2,55~g/cm$^3$, as de grão sólido (p.~459).
+\end{itemize}
+Usado como $K_s$, o valor de 1,5~GPa exagera a compressibilidade do grão: o efeito dessa rodada é um teto. Por isso a
+caulinita foi rodada de novo com os 21~GPa das ``Gulf clays'' de Tosaya, citados na mesma tabela.
+\end{itemize}
+
+Para comparar, há três ordens de grandeza na equação da água:
+\begin{itemize}
+\item a compressibilidade da água entra com $n/K_w=2{,}0\cdot10^{-7}$~1/kPa, do mesmo tamanho que $\eta$;
+\item o esqueleto entra com $1/K=6{,}0\cdot10^{-5}$~1/kPa;
+\item na zona não saturada, a retenção entra com $n\Gamma\approx1{,}4\cdot10^{-3}$~1/kPa (f50 a 50~kPa de sucção).
+\end{itemize}
+O efeito do grão deve, portanto, ser da ordem de $r$.
+
+\begin{table}[ht]
+\centering\footnotesize
+\caption{Os grãos: $K=16{,}7$~MPa ($E=20$~MPa, $\nu=0{,}3$), $n=0{,}45$, $r=K/K_s$, $\alpha=1-r$,
+$\eta=(\alpha-n)/K_s$. Os valores de Mavko et al.\ (2009) são os da Tab.~A.4.1. O de 1,5~GPa da caulinita é o de uma
+amostra porosa; o de 21~GPa é o das ``Gulf clays'' de Tosaya (ver o texto).}\label{tab:graos}
+\begin{tabular}{lrrrrl}
+\toprule
+grão & $K_s$ (GPa) & $r$ & $\alpha$ & $\eta$ (1/kPa) & fonte\\
+\midrule
+incompressível (artigo) & $\infty$ & $0$ & $1$ & $0$ & \\
+quartzo & 37 & $4{,}5\cdot10^{-4}$ & $0{,}99955$ & $1{,}5\cdot10^{-8}$ & Mavko et al.\ (2009)\\
+arenito (fragmento) & $8{,}0$ & $2{,}1\cdot10^{-3}$ & $0{,}99792$ & $6{,}8\cdot10^{-8}$ &
+Wang (2000), Tab.~C.1, Berea\\
+matéria orgânica (querogênio) & $2{,}9$ & $5{,}7\cdot10^{-3}$ & $0{,}99425$ & $1{,}9\cdot10^{-7}$ &
+Mavko et al.\ (2009)\\
+caulinita & $1{,}5$ & $1{,}1\cdot10^{-2}$ & $0{,}98889$ & $3{,}6\cdot10^{-7}$ & Mavko et al.\ (2009)\\
+caulinita, $K_s$ de argila & 21 & $7{,}9\cdot10^{-4}$ & $0{,}99921$ & $2{,}6\cdot10^{-8}$ & Mavko et al.\ (2009)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Implementação}\label{sec:impl}
+\begin{itemize}
+\item \textbf{Material.} O material novo é a classe \texttt{TUnsatCompleto} (arquivo \texttt{MaterialCompleto.h}).
+Ela deriva do \texttt{HPMaterial<TUnsat>}, que é o material da biblioteca (\texttt{TPZMatUnsaturatedUPwPa}) com a
+regra de integração do refinamento hp. O material da biblioteca não foi editado. Em cada ponto de integração, a classe chama o \texttt{Contribute} da base e soma
+$c_w T_w$ na equação da água e $(c_a-1)\,T_a$ na do ar, com os jacobianos. Os termos são
+\begin{gather*}
+T_w=\Delta t\,N_j\,\frac{\mathbf q_w\cdot\nabla p_w}{K_w},\qquad T_a=\Delta t\,N_j\,\frac{\mathbf q_a\cdot\nabla p_a}{\pabs},\\
+\mathbf q_\pi=-\frac{\kappa\,k_{r\pi}}{\mu_\pi}\,(\nabla p_\pi-\rho_\pi\mathbf g),
+\end{gather*}
+com $N_j$ a função de forma da pressão. Na equação do ar, a classe soma $c_a-1$ porque a biblioteca já tem o termo com
+$c_a=1$. Com $(c_w,c_a)=(0,1)$, a classe não soma nada, e o resultado é o da biblioteca, bit a bit.
+\item \textbf{Grãos.} Entram pelo \texttt{SetBiot($\alpha$, $K_s$)} da biblioteca, que já tem $\alpha$ e $\eta$ no
+armazenamento e $\alpha p_B$ no equilíbrio.
+\item \textbf{$\chi$.} Entra pelas opções da biblioteca: $\chi=1$, $S_w$ ou $S_e$.
+\item \textbf{Driver} (\texttt{main.cpp}). É uma cópia do driver do \texttt{Rahardjo2007}, com as opções
+\var{variante=}, \var{grao=}, \var{Ks=}, \var{chi=}, \var{termo\_w=}, \var{termo\_a=}, \var{linhas\_dt=} e
+\var{solo=}. Ele escreve:
+\begin{itemize}
+\item o FS de 6 em 6~h;
+\item $p_w$, $p_a$ e as tensões nas linhas de controle, de hora em hora;
+\item os CSV com 10 algarismos, para que diferenças pequenas não se percam no arredondamento.
+\end{itemize}
+\end{itemize}
+As 10 rodadas formam três grupos, cada um comparado com o \var{completo}:
+\begin{itemize}
+\item termos: \var{sem\_w}, \var{sem\_a} e \var{sem\_wa};
+\item $\chi$: \var{sw}, \var{sw\_sem\_wa} e \var{se};
+\item grãos: \var{arenito}, \var{organico} e \var{caulinita}.
+\end{itemize}
+A Tabela~\ref{tab:f50} dá o grão, o $\chi$, o $c_w$ e o $c_a$ de cada uma. Depois, em cada solo, a caulinita foi rodada
+de novo com $K_s=21$~GPa (\var{variante=caulinita Ks=2.1e7 rotulo=21GPa}). Essa rodada se chama
+\var{caulinita\_21GPa} nas tabelas e só aparece, nas figuras, na das diferenças.
+
+\section{Verificação}\label{sec:verif}
+O comando \texttt{Rahardjo2007\_formulation\_tests verificacao} roda os três testes abaixo em menos de 1~s. O
+\texttt{roda\_todos.sh} o executa antes das rodadas e para se ele falhar.
+
+\paragraph{1. Teste de Taylor do jacobiano global.} Numa faixa não saturada de $2\times1$~m, com $K_w=1000$~kPa (para
+o termo da água ficar grande) e $\Delta t=600$~s, o resíduo deve satisfazer
+$\|R(x+\epsilon d)-R(x)-\epsilon J d\|=O(\epsilon^2)$ em 5 direções $d$. Os fatores grandes ($c_w=1000$, $c_a=101$ e
+$c_a=-99$) deixam os termos novos do tamanho da condução. Um erro no jacobiano deles derrubaria a ordem para 1. A
+ordem dá 2 em todos os casos (Tabela~\ref{tab:taylor}).
+
+\begin{table}[ht]
+\centering\small
+\caption{Ordem do teste de Taylor nas 5 direções (a mínima e a mediana).}\label{tab:taylor}
+\input{tabelas/tab_taylor.tex}
+\end{table}
+
+\paragraph{2. Colunas 1D permanentes com solução analítica.} Numa faixa de 10~m sem gravidade, a pressão vai de 0 a
+100~kPa. No regime permanente, o fluxo de massa $\rho_\pi\mathbf q_\pi$ é constante, e as soluções exatas são:
+\begin{itemize}
+\item \textbf{água saturada:} $\exp(c_w p_w/K_w)$ é linear em $x$. Com $K_w=1000$~kPa e $c_w=1$, a solução se afasta
+da reta até $1{,}25$~kPa.
+\item \textbf{ar com $S_w$ fixo:} $\pabs^{\,1+c_a}$ é linear em $x$. Com $c_a=1$, $\pabs^2$ é linear (o gás ideal
+isotérmico); a solução se afasta da reta até $8{,}26$~kPa.
+\end{itemize}
+O erro da média de cada vertical de nós cai com $h^2$: a razão entre as malhas de $0{,}2$ e $0{,}1$~m é $4{,}6$ (Tabela~\ref{tab:colunas}).
+Com $c=0$ a solução é linear e o método a reproduz até a tolerância do Newton. O erro nos nós tem ainda um modo
+xadrez de ordem $h$, que vem da faixa de triângulos.
+
+\begin{table}[ht]
+\centering\small
+\caption{Colunas 1D: o erro da média de cada vertical de nós e o maior erro nos nós.}\label{tab:colunas}
+\input{tabelas/tab_colunas.tex}
+\end{table}
+
+\paragraph{3. Identidade com o \texttt{Rahardjo2007}.} A variante \var{artigo} (grão incompressível, $\chi=1$,
+$c_w=0$, $c_a=1$) rodou 6~h e deu os números da rodada do modelo (i) feita no fermi:
+\begin{itemize}
+\item $\FS(6\ \mathrm h)=1{,}820976619$ (fermi: $1{,}82098$);
+\item $p_a$ máximo $=12{,}99915$~kPa (fermi: $12{,}9991$);
+\item infiltrado $=8{,}00735$~m$^3$/m (fermi: $8{,}00735$).
+\end{itemize}
+$p_w$, $p_a$ e as tensões nas linhas de controle são idênticos de hora em hora. O teste foi repetido depois de o
+driver ganhar os solos de Hong Kong, com o mesmo resultado.
+
+\section{O problema}\label{sec:problema}
+A Figura~\ref{fig:problema} mostra o talude.
+\begin{itemize}
+\item \textbf{Solo f50} (Rahardjo et al.\ 2007, Tab.~1):
+\begin{itemize}
+\item retenção de Fredlund–Xing com $a=50$~kPa, $n=m=1$ e $C(\psi)=1$, e $\theta_s=0{,}45$;
+\item $k_s=10^{-5}$~m/s, $k_{rw}=S_e^4$, e $k_{ra}$ de Brooks–Corey com piso de $10^{-4}$;
+\item $c'=10$~kPa, $\phi'=26^\circ$ e peso específico constante $\gamma=20$~kN/m$^3$.
+\end{itemize}
+\item \textbf{Esqueleto} elástico no transiente ($E=20$~MPa, $\nu=0{,}3$, $K=16{,}7$~MPa), partindo do estado
+geostático.
+\item \textbf{Estado inicial:} pressão hidrostática a partir do nível d'água inicial, com a sucção limitada a 75~kPa,
+e $p_a=0$.
+\item \textbf{Chuva} de 18~mm/h ($0{,}5\,k_s$), normal à face, de 0 a 24~h; depois, 24~h sem chuva. Na superfície,
+$q_w\cdot n=-I_r$ ou $p_w=0$ (face de percolação), e $p_a=0$.
+\item \textbf{Malha} de 7098 triângulos (35018 equações), com $\Delta t=0{,}1$~h.
+\item \textbf{FS} pelo método de redução da resistência (SRM), com 4 níveis de refinamento adaptativo. As pressões do
+transiente ficam congeladas, a resistência usa $\alpha=1$, e a tensão de Bishop usa o $\chi$ da rodada.
+\item \textbf{Saídas:}
+\begin{itemize}
+\item o FS de 6 em 6~h;
+\item $p_w$, $p_a$ e as tensões, de hora em hora, nas linhas de controle LC1 ($x=20$~m) e LC2 ($x=35$~m);
+\item as histórias em P1 e P2, a cerca de 5~m de profundidade.
+\end{itemize}
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.85\textwidth]{figs/problema.pdf}
+\caption{O talude da Série B de Rahardjo et al.\ (2007), com as condições de contorno, as linhas de controle LC1 e
+LC2 e os pontos P1 e P2 (figura do artigo).}\label{fig:problema}
+\end{figure}
+
+\section{Resultados no f50}\label{sec:f50}
+A Tabela~\ref{tab:f50} resume as 10 rodadas e a \var{caulinita\_21GPa}. A Figura~\ref{fig:dif} mostra as diferenças
+para o \var{completo} no tempo, em escala logarítmica. As Figuras~\ref{fig:linhas_termos} a \ref{fig:pontos_graos} têm o formato das figuras do
+artigo: o FS($t$), os perfis em 24~h nas linhas de controle e as histórias em P1 e P2. A Figura~\ref{fig:tempo} mostra
+o \var{completo} de 6 em 6~h.
+
+Nas curvas de FS($t$), a curva cinza do (i) do artigo se afasta da preta entre 24 e 30~h. Isso não é uma diferença
+de modelo: a rodada do fermi tem o FS de hora em hora e mostra a subida rápida logo depois do fim da chuva. As
+variantes têm o FS só de 6 em 6~h, ligado por retas. Em 30~h os dois valores coincidem ($1{,}34131$ e $1{,}34130$).
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{f50, 18~mm/h: o FS em 0, 24 e 48~h e as maiores diferenças para o \var{completo}. A diferença no FS é medida
+de 6 em 6~h, e as das pressões de hora em hora nas duas linhas de controle. O $\Delta p_a$ só conta nós com ar livre
+nas duas rodadas ($S_a\ge0{,}1\,\%$). A última linha é o modelo (i) do artigo rodado no fermi, cujos CSV têm 6
+algarismos.}\label{tab:f50}
+\input{tabelas/tab_f50.tex}
+\end{table}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/diferencas.pdf}
+\caption{Diferenças para o \var{completo} no tempo, em escala logarítmica. Uma linha por grupo de variantes (termos,
+$\chi$ e grãos). Colunas: $|\FS-\FS_{\mathrm{completo}}|$, com as linhas de $0{,}002$ e $0{,}01$; o maior
+$|\Delta p_w|$ nas duas linhas de controle; e o maior $|\Delta p_a|$ nos nós com ar livre. Diferença zero é desenhada
+em $10^{-6}$. Na linha dos grãos, a \var{caulinita\_21GPa} está em traço cheio, na cor da \var{caulinita}.}\label{fig:dif}
+\end{figure}
+
+\subsection{A resolução do FS}\label{sec:resolucao}
+O FS de cada instante vem de 5 níveis do SRM. O nível 0 usa a malha \var{TriGMesh(1)}, a mesma em todas as rodadas.
+Cada nível seguinte refina os elementos com $\sqrt{J_2(\varepsilon_p)}$ de pelo menos 10\,\% do maior, e o FS é o do
+último nível. Duas escolhas discretas podem mudar entre rodadas quase iguais:
+\begin{itemize}
+\item quais elementos passam do limiar de 10\,\% e são refinados;
+\item o número de iterações de Newton de cada passo do arc-length, que define o tamanho do passo seguinte. O caminho
+para quando $F$ sobe menos de $0{,}001$ num passo.
+\end{itemize}
+Quando uma perturbação pequena muda uma dessas escolhas, o FS salta até cerca de $10^{-3}$. Dois exemplos:
+\begin{itemize}
+\item \textbf{Grãos no f50, em 6~h.} No nível 0, $(\FS-\FS_{\mathrm{completo}})/\Delta r$ vale $-0{,}021$, $-0{,}022$ e
+$-0{,}018$ para o arenito, a matéria orgânica e a caulinita. No nível final, vale $-0{,}019$, $-0{,}104$ e $-0{,}111$:
+a matéria orgânica e a caulinita saltaram.
+\item \textbf{Termo da água no colúvio} (Seção~\ref{sec:hk}). A diferença fica em $1{,}2\cdot10^{-5}$ nos níveis 0 a
+3 e chega a $6{,}6\cdot10^{-4}$ no nível final, só em 36~h.
+\end{itemize}
+Por isso, uma diferença de FS abaixo de cerca de $10^{-3}$ só vale quando o nível 0 e o final concordam. As
+Tabelas~\ref{tab:escala} e \ref{tab:custos} dão os dois. As pressões vêm do transiente e não têm esse problema. Quando
+a perturbação é muito pequena, como a do termo da água ou a do (i) do artigo, nenhuma escolha muda, e a diferença sai
+igual nos dois níveis, em torno de $10^{-5}$.
+
+\subsection{Os termos do gradiente da massa específica}
+\begin{itemize}
+\item \textbf{Água.} Sem o termo, o FS muda no máximo $7\cdot10^{-6}$, e as pressões, $5\cdot10^{-4}$~kPa. É o
+tamanho previsto na Seção~\ref{sec:modelo}: o termo é desprezível.
+\item \textbf{Ar.} Sem o termo, $p_a$ muda até $1{,}14$~kPa e $p_w$ até $0{,}86$~kPa, e o FS sobe $0{,}008$ em 24~h
+e $0{,}012$ em 30~h, perto do limite de $0{,}01$.
+\begin{itemize}
+\item Com $\chi=1$, a resistência só depende de $p_w$. O termo do ar muda o FS pelo acoplamento: $p_a$ muda a sucção
+$p_c=p_a-p_w$, que muda $S_w$ e, com ela, o fluxo de água.
+\item Tirar o termo aumenta o FS, ou seja, erra contra a segurança. A biblioteca já o tem, e removê-lo não
+economiza nada. No colúvio de Hong Kong, o sinal muda depois da chuva (Seção~\ref{sec:hk}).
+\end{itemize}
+\item \textbf{Os dois juntos} (\var{sem\_wa}) dão o mesmo que só o do ar (\var{sem\_a}).
+\end{itemize}
+Nos perfis (Figura~\ref{fig:linhas_termos}) e nas histórias (Figura~\ref{fig:pontos_termos}), as curvas se sobrepõem
+nesta escala. As diferenças só aparecem na Figura~\ref{fig:dif}.
+
+\subsection{O \texorpdfstring{$\chi$}{chi} de Bishop}
+\begin{itemize}
+\item \textbf{FS.} Com $\chi=S_w$, o FS cai $0{,}232$ em 0~h ($1{,}866$ contra $2{,}098$), $0{,}073$ em 24~h ($1{,}065$
+contra $1{,}139$) e $0{,}086$ em 48~h.
+\item \textbf{Por quê.} Com $\chi=1$, toda a sucção conta na tensão efetiva ($p_B=p_w$). Com $\chi=S_w$, só a fração
+$S_w$ conta ($p_B=S_wp_w+S_ap_a$), e $S_w$ fica entre $0{,}7$ e $1$ aqui. Por isso a diferença é maior em 0~h, quando a
+sucção é maior (até 75~kPa), e menor em 24~h, depois que a chuva reduziu a sucção perto da superfície.
+\item \textbf{Pressões.} Quase não mudam (até $0{,}5$~kPa em $p_w$). O $\chi$ age pela resistência e, um pouco, pela
+deformação do esqueleto: o maior $|\Delta\varepsilon_v|$ desde o estado geostático cai de $3{,}5\cdot10^{-3}$ para
+$2{,}6\cdot10^{-3}$.
+\item \textbf{Os termos com $\chi=S_w$.} Com $\chi=S_w$, $p_a$ entra na resistência. Mesmo assim, tirar os dois termos
+muda o FS em $+0{,}010$ em 24~h, quase o mesmo que com $\chi=1$ ($+0{,}008$). O peso dos termos quase não depende do
+$\chi$.
+\item \textbf{$\chi=S_e$.} Dá exatamente o mesmo que $\chi=S_w$: os CSV de FS e das linhas só diferem nos tempos de
+cálculo. A retenção de Fredlund–Xing com $C(\psi)=1$ não tem saturação residual, então $S_e=S_w$. Na prática, foram
+9 rodadas distintas.
+\end{itemize}
+
+\subsection{Os grãos}
+\begin{itemize}
+\item \textbf{Pressões.} Crescem em proporção a $\Delta r=r-r_{\mathrm{quartzo}}$, com o mesmo coeficiente para os
+quatro valores de $K_s$ (Tabela~\ref{tab:escala}):
+\begin{equation*}
+|\Delta p_w|\approx6{,}8\,\Delta r\ \text{kPa},\qquad |\Delta p_a|\approx5{,}2\,\Delta r\ \text{kPa}.
+\end{equation*}
+\item \textbf{FS.} A maior diferença vai de $1{,}3\cdot10^{-4}$ (arenito) a $1{,}2\cdot10^{-3}$ (caulinita de 1,5~GPa), na resolução
+do FS (Seção~\ref{sec:resolucao}). No nível 0, $(\FS-\FS_{\mathrm{completo}})/\Delta r$ fica entre $-0{,}02$ e $-0{,}10$
+até 30~h; a exceção é o arenito em 24~h ($-0{,}23$), que também saltou. Depois de 42~h, fica positivo ($+0{,}007$ em
+48~h). Os grãos mais compressíveis baixam um pouco o FS durante a chuva e o deixam um pouco acima no fim. O pico em
+6~h da matéria orgânica e da caulinita na Tabela~\ref{tab:f50} é um salto do nível final.
+\item \textbf{Do quartzo ao incompressível do artigo} ($\Delta r=-4{,}5\cdot10^{-4}$), as retas preveem
+$3{,}1\cdot10^{-3}$~kPa em $p_w$ e $2{,}3\cdot10^{-3}$~kPa em $p_a$. As diferenças medidas entre o \var{completo} e o
+(i) do artigo são $3{,}2\cdot10^{-3}$ e $2{,}1\cdot10^{-3}$~kPa. No FS, a diferença medida é $2{,}3\cdot10^{-5}$, ou
+$0{,}05\,|\Delta r|$, dentro da faixa do nível 0. Portanto, a diferença entre os dois modelos é o grão de quartzo. A
+outra diferença, o termo da água, muda as pressões em só $5\cdot10^{-4}$~kPa, um sexto disso.
+\item \textbf{Por que tão pouco.} O grão muda $\alpha$ em $r$ e soma $\eta\le3{,}6\cdot10^{-7}$~1/kPa ao
+armazenamento, contra $1/K=6\cdot10^{-5}$~1/kPa do esqueleto. Mesmo a caulinita, com o $K_s$ de um agregado poroso,
+fica abaixo de $0{,}002$ no FS.
+\item \textbf{A caulinita com $K_s$ de argila.} Os $1{,}5$~GPa são o módulo de um agregado poroso
+(Seção~\ref{sec:modelo}), e o efeito dessa rodada é um teto. Com os 21~GPa das ``Gulf clays'', $\Delta r$ cai para
+$3{,}4\cdot10^{-4}$, 31 vezes menos.
+\begin{itemize}
+\item As retas dos outros três grãos previam $2{,}33\cdot10^{-3}$~kPa em $p_w$ e $1{,}78\cdot10^{-3}$~kPa em $p_a$. A
+rodada deu $2{,}32\cdot10^{-3}$ e $1{,}77\cdot10^{-3}$~kPa (Tabela~\ref{tab:escala}).
+\item No FS, a diferença é $2{,}1\cdot10^{-5}$ no nível 0 e $1{,}8\cdot10^{-5}$ no final, ambas em 12~h. Os dois níveis
+concordam. No nível 0, a razão $(\FS-\FS_{\mathrm{completo}})/\Delta r$ é a dos outros grãos nos instantes em que eles
+concordam entre si: por exemplo, $-0{,}047$ em 18~h, contra $-0{,}048$ dos três. Com 6 casas decimais no FS, essa
+razão só tem resolução de $0{,}003$ aqui.
+\item É menos que a diferença entre o quartzo e o grão incompressível do artigo ($2{,}6\cdot10^{-5}$), porque o
+$|\Delta r|$ é menor: $3{,}4\cdot10^{-4}$ contra $4{,}5\cdot10^{-4}$.
+\end{itemize}
+\end{itemize}
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{O efeito do grão no f50 contra $\Delta r=r-r_{\mathrm{quartzo}}$ ($r_{\mathrm{quartzo}}=4{,}5\cdot10^{-4}$).
+O FS: a maior diferença no nível 0 do SRM (a mesma malha em todas as rodadas) e no nível final. As pressões: a maior
+diferença nas duas linhas de controle, também dividida por $|\Delta r|$. Embaixo, a previsão das pressões pelas retas
+(a média dos coeficientes dos três grãos acima) contra o medido, em dois casos: a caulinita com $K_s=21$~GPa e o grão
+incompressível do artigo (a diferença entre o \var{completo} e o (i) do artigo). O FS daqui vem da coluna dos níveis,
+com 6 casas decimais; a Tabela~\ref{tab:f50} usa o FS do fermi, com 6 algarismos, e por isso dá $2{,}7\cdot10^{-5}$
+para o (i).}\label{tab:escala}
+\input{tabelas/tab_graos.tex}
+\end{table}
+
+\subsection{O modelo completo no tempo}
+A Figura~\ref{fig:tempo} mostra o \var{completo} de 6 em 6~h.
+\begin{itemize}
+\item O FS cai de $2{,}10$ para $1{,}14$ em 24~h e volta a $1{,}60$ em 48~h.
+\item A frente de umedecimento desce, e o ar preso abaixo dela se comprime: $p_a$ chega a 46~kPa em 24~h (44~kPa em
+LC2, a 9~m de profundidade).
+\item Depois da chuva, $p_a$ cai e a sucção volta a subir perto da superfície.
+\end{itemize}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/linhas_termos.pdf}
+\caption{Os termos do gradiente da massa específica: FS($t$) e perfis em 24~h em LC1 e LC2 ($p_w$, $p_a$,
+$p_a-p_w$, $S_w$ e $\Phi_1$). Em cinza, o (i) do artigo (fermi); em preto, o \var{completo}. O traço claro marca os
+trechos sem ar livre ($S_a<0{,}1\,\%$).}\label{fig:linhas_termos}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/pontos_termos.pdf}
+\caption{Os termos do gradiente da massa específica: FS($t$) e as histórias em P1 e P2.}\label{fig:pontos_termos}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/linhas_chi.pdf}
+\caption{O $\chi$ de Bishop: FS($t$) e perfis em 24~h. As variantes com $\chi=S_w$ e $\chi=S_e$ se
+sobrepõem.}\label{fig:linhas_chi}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/pontos_chi.pdf}
+\caption{O $\chi$ de Bishop: FS($t$) e as histórias em P1 e P2.}\label{fig:pontos_chi}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/linhas_graos.pdf}
+\caption{Os grãos: FS($t$) e perfis em 24~h.}\label{fig:linhas_graos}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/pontos_graos.pdf}
+\caption{Os grãos: FS($t$) e as histórias em P1 e P2.}\label{fig:pontos_graos}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados/figs/linhas_tempo_completo.pdf}
+\caption{O \var{completo} de 6 em 6~h: FS($t$) e os perfis em LC1 e LC2.}\label{fig:tempo}
+\end{figure}
+
+\clearpage
+\section{Solos residuais de Hong Kong}\label{sec:hk}
+
+\subsection{Curvas de retenção do livro de Fredlund e Rahardjo (1993)}
+O script \texttt{retencao/curvas\_livro.py} digitaliza curvas do livro em três passos:
+\begin{enumerate}
+\item a página do PDF é renderizada a 400~dpi;
+\item as curvas são rastreadas pelos pixels escuros entre as linhas de grade, com precisão de cerca de $0{,}005$ em
+$\theta$ e 5\,\% em $\psi$;
+\item cada curva é ajustada a Fredlund–Xing com $C(\psi)=1$, a forma do driver,
+$S_w=[\ln(e+(\psi/a)^n)]^{-m}$, e a van Genuchten sem resíduo.
+\end{enumerate}
+A Tabela~\ref{tab:retencao} e a Figura~\ref{fig:retencao} mostram o resultado. As fontes:
+\begin{itemize}
+\item \textbf{Fig.~11.83 do livro:} o solo residual de Hong Kong do exemplo do talude de $60^\circ$ e 38~m (dados de
+Ng, 1988, citados no livro). Há o granito completamente decomposto (CDG) e o colúvio. O $k_s$ vem da Tab.~11.8, e
+$c'$, $\phi'$ e $\gamma$ da Tab.~11.9.
+\item \textbf{Fig.~3.7 do livro:} solos holandeses de Koorevaar et al.\ (1983). Há uma turfa, uma argila marinha e um
+silte de loess.
+\end{itemize}
+
+Os solos têm comportamentos bem diferentes:
+\begin{itemize}
+\item \textbf{CDG:} entrada de ar em cerca de 5~kPa e queda até $\theta\approx0{,}21$ em 20~kPa, seguida de uma cauda
+longa. Fica bem mais seco que o f50: $S_w=0{,}46$ em 75~kPa, contra $0{,}70$.
+\item \textbf{Colúvio:} fica entre o f10 e o f50.
+\item \textbf{Turfa e argila marinha:} quase não perdem água até 75~kPa ($S_w\approx0{,}83$ a $0{,}85$); nelas há
+pouco ar. O ajuste de Fredlund–Xing da turfa é instável, com $a$ no limite de busca; nela vale o de van Genuchten.
+\end{itemize}
+
+Outras curvas do livro ficaram sem digitalizar: a Regina clay (Fig.~3.6), os solos compactados de Escario
+(Fig.~13.5), uma argila siltosa (Fig.~13.7), gizes (Fig.~13.27), a argila de Londres (Fig.~13.30), o Aiken clay loam
+(Fig.~6.17), um rejeito de areia fina (Fig.~6.18) e as areias de Brooks e Corey (Fig.~5.8).
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{As curvas de retenção do livro de Fredlund e Rahardjo (1993): $\theta_s$, os ajustes e $S_w$ em 75~kPa (o
+limite da sucção inicial no talude). O erro é o maior desvio em $\theta$ até 1000~kPa. Embaixo, os solos do
+artigo.}\label{tab:retencao}
+\input{tabelas/tab_retencao.tex}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{../retencao/curvas_livro.pdf}
+\caption{As curvas de retenção do livro: os pontos lidos, o ajuste de Fredlund–Xing (cheio) e o de van Genuchten
+(tracejado); os solos f10, f50 e f100 do artigo em cinza. À esquerda, $S_w$; à direita, $\theta_w$.}\label{fig:retencao}
+\end{figure}
+
+\subsection{Os dois solos no talude}
+Os solos \var{cdg} e \var{coluvio} (opção \var{solo=}) mantêm a geometria, o nível d'água inicial, o limite de 75~kPa
+da sucção, o esqueleto, a malha e o cálculo do FS do f50. Mudam a retenção, $\theta_s$, $k_s$, $c'$, $\phi'$ e
+$\gamma$ (Tabela~\ref{tab:solos}). O $\chi=1$ fica com $\phi^b=\phi'$ do solo.
+
+A chuva é $0{,}5\,k_s$, como no f50, para manter a mesma razão $I_r/k_s$. São 12,6~mm/h no CDG e 54~mm/h no colúvio.
+No colúvio, isso dá 1,3~m de chuva em 24~h: uma chuva extrema. O objetivo é comparar as formulações, não reproduzir um
+evento.
+
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{Os três solos no talude. Os solos de Hong Kong vêm da Fig.~11.83 e das Tabs.~11.8 e 11.9 de Fredlund e
+Rahardjo (1993).}\label{tab:solos}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+solo & $\theta_s$ & $a$ (kPa) & $n$ & $m$ & $S_w$(75~kPa) & $k_s$ (m/s) & $I_r$ (mm/h) & $c'$ (kPa), $\phi'$ &
+$\gamma$ (kN/m$^3$)\\
+\midrule
+f50 & $0{,}45$ & 50 & 1 & 1 & $0{,}70$ & $1\cdot10^{-5}$ & 18 & 10; $26^\circ$ & 20\\
+CDG & $0{,}40$ & $4{,}77$ & $6{,}32$ & $0{,}276$ & $0{,}46$ & $7\cdot10^{-6}$ & $12{,}6$ & 10; $38^\circ$ & $19{,}6$\\
+colúvio & $0{,}41$ & $8{,}98$ & $1{,}00$ & $0{,}723$ & $0{,}53$ & $3\cdot10^{-5}$ & 54 & 10; $35^\circ$ & $19{,}6$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Resultados}
+As 20 rodadas terminaram sem falhas, com cerca de 23~min cada, assim como as duas da caulinita de 21~GPa, feitas
+depois. A Tabela~\ref{tab:custos} compara o custo de cada
+hipótese nos três solos, no nível 0 e no nível final do SRM (Seção~\ref{sec:resolucao}). As Tabelas~\ref{tab:cdg} e
+\ref{tab:coluvio} dão o FS e as diferenças nas pressões em cada solo. As Figuras~\ref{fig:dif_cdg} a
+\ref{fig:chi_coluvio} mostram as diferenças no tempo, o \var{completo} de 6 em 6~h e o efeito do $\chi$. As outras
+figuras, no formato das do f50, estão em \var{resultados\_cdg/figs} e \var{resultados\_coluvio/figs}.
+
+\IfFileExists{tabelas/tab_custos.tex}{%
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{4pt}
+\caption{O custo de cada hipótese nos três solos: $\max_t|\FS-\FS_{\mathrm{ref}}|$ de 0 a 48~h, de 6 em 6~h, no nível 0
+do SRM (a malha \var{TriGMesh(1)}, a mesma em todas as rodadas) e no nível final (a malha adaptada). A referência é o
+\var{completo}, exceto na linha do \var{sw\_sem\_wa}. Abaixo de cerca de $10^{-3}$, só valem as diferenças em que os
+dois níveis concordam.}\label{tab:custos}
+\input{tabelas/tab_custos.tex}
+\end{table}}{}
+
+\paragraph{O modelo completo} (Figuras~\ref{fig:tempo_cdg} e \ref{fig:tempo_coluvio}).
+\begin{itemize}
+\item \textbf{CDG.} O FS cai de $3{,}21$ para $1{,}67$ em 24~h e volta a $1{,}94$ em 48~h. A frente de umedecimento
+desce cerca de 7~m em 24~h e não chega ao nível d'água (a 11,9~m de profundidade em LC1 e a 9,3~m em LC2). Abaixo dela,
+o solo continua seco ($S_w\approx0{,}48$). O ar escapa com facilidade: com tão pouca água, há muito ar ligado à
+superfície, e $p_a$ não passa de 10~kPa.
+\item \textbf{Colúvio.} O FS cai de $2{,}91$ para $1{,}22$ em 24~h e volta a $2{,}04$ em 48~h. Com
+$k_s=3\cdot10^{-5}$~m/s e 54~mm/h, a frente chega ao nível d'água em 24~h, e o ar preso entre os dois chega a 45~kPa,
+como no f50 (46~kPa).
+\end{itemize}
+
+\paragraph{Os termos do gradiente da massa específica.}
+\begin{itemize}
+\item \textbf{Água.} Muda o FS em cerca de $10^{-5}$ nos dois solos, como no f50. No colúvio, o nível final dá
+$6{,}6\cdot10^{-4}$ em 36~h, mas é um salto da malha: nos níveis 0 a 3, a diferença fica em $1{,}2\cdot10^{-5}$.
+\item \textbf{Ar.} O peso acompanha $p_a$: a maior diferença é $2{,}4\cdot10^{-3}$ no CDG ($p_a$ até 10~kPa),
+$7{,}8\cdot10^{-3}$ no colúvio (45~kPa) e $0{,}012$ no f50 (46~kPa).
+\item \textbf{O sinal do termo do ar} depende do solo e do instante, porque tirar o termo tem dois efeitos:
+\begin{itemize}
+\item \emph{$p_a$ e $p_w$ caem.} Com o termo, o ar se expande ao escoar para pressões menores, e esse volume a mais
+também precisa sair. Sem o termo, o ar sai mais fácil e $p_a$ fica menor. A sucção, que define $S_w$, quase não muda,
+então $p_w$ cai junto com $p_a$. Com $\chi=1$, a resistência só depende de $p_w$, e o FS sobe. No f50, sem o termo,
+$p_a$ e $p_w$ ficam menores em todos os nós com ar livre e em todas as horas (até $1{,}1$ e $0{,}9$~kPa). No CDG,
+isso vale até 36~h (até $0{,}1$~kPa).
+\item \emph{Entra mais água.} Com $p_a$ menor, o ar resiste menos à infiltração. Em 24~h, o volume infiltrado sobe
+$0{,}09$~m$^3$/m no f50 ($0{,}3\,\%$), $0{,}02$~m$^3$/m no CDG ($0{,}1\,\%$) e $0{,}66$~m$^3$/m no colúvio ($0{,}9\,\%$).
+No colúvio, depois de 36~h, essa água a mais deixa $p_w$ maior em todos os nós com ar livre (de $+0{,}2$ a
+$+0{,}5$~kPa), e o FS cai.
+\end{itemize}
+Por isso, no colúvio, tirar o termo deixa o FS $4{,}4\cdot10^{-3}$ acima em 6~h e $7{,}8\cdot10^{-3}$ abaixo em 42~h.
+\item \textbf{Com $\chi=S_w$}, tirar os dois termos pesa quase o mesmo que com $\chi=1$, nos três solos
+(Tabela~\ref{tab:custos}).
+\end{itemize}
+
+\paragraph{O \texorpdfstring{$\chi$}{chi} de Bishop} (Figuras~\ref{fig:chi_cdg} e \ref{fig:chi_coluvio}).
+\begin{itemize}
+\item \textbf{No início}, $\chi=S_w$ baixa o FS em $0{,}81$ no CDG e $0{,}59$ no colúvio, contra $0{,}23$ no f50. Com
+$\chi=S_w$, a sucção $s$ entra na resistência como $S_w\,s\tan\phi'$, e não mais como $s\tan\phi'$. A 75~kPa, a perda
+$(1-S_w)\,s\tan\phi'$ vale 11~kPa no f50, 32~kPa no CDG e 25~kPa no colúvio: a mesma ordem do efeito no FS.
+\item \textbf{Em 24~h}, a diferença cai para $0{,}18$ no CDG e $0{,}05$ no colúvio ($0{,}07$ no f50), porque a chuva
+reduz a sucção. No CDG ela continua grande: a frente é rasa, e o solo seco abaixo dela mantém a sucção.
+\item \textbf{Depois da chuva}, a sucção volta, e a diferença no colúvio cresce de novo: $0{,}17$ em 48~h.
+\item \textbf{Pressões}: mudam até $0{,}75$~kPa no CDG e $0{,}53$~kPa no colúvio. Como no f50, o $\chi$ age pela
+resistência.
+\item \textbf{$\chi=S_e$} dá de novo o mesmo que $\chi=S_w$: as curvas de Fredlund--Xing com $C(\psi)=1$ não têm
+saturação residual.
+\end{itemize}
+
+\paragraph{Os grãos.}
+\begin{itemize}
+\item \textbf{Pressões.} Também crescem em proporção a $\Delta r$, com coeficientes menores que no f50. Em $p_w$,
+$|\Delta p_w|\approx1{,}9\,\Delta r$~kPa no CDG e $2{,}7\,\Delta r$~kPa no colúvio ($6{,}8$ no f50). Em $p_a$,
+$0{,}7\,\Delta r$ e $1{,}8\,\Delta r$~kPa ($5{,}2$ no f50). A caulinita de 21~GPa cai nas mesmas retas: $p_w$ muda
+$6{,}5\cdot10^{-4}$~kPa no CDG e $9{,}2\cdot10^{-4}$~kPa no colúvio, a menos de 1\,\% do previsto.
+\item \textbf{FS.} No nível 0, a diferença é no máximo $3{,}4\cdot10^{-4}$ (caulinita) e cresce com $\Delta r$: o maior
+$(\FS-\FS_{\mathrm{completo}})/\Delta r$ é $-0{,}03$ para os três grãos, em 18~h no CDG e em 6~h no colúvio. No nível
+final aparecem saltos de até $8{,}7\cdot10^{-4}$. Um exemplo é o arenito no colúvio em 30~h: $-0{,}49\,\Delta r$ no nível
+final, contra $+0{,}006\,\Delta r$ no nível 0.
+\item \textbf{Caulinita de 21~GPa.} O FS muda $1{,}1\cdot10^{-5}$ nos dois solos, com o nível 0 e o final de acordo.
+\end{itemize}
+
+\IfFileExists{tabelas/tab_cdg.tex}{%
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{CDG, 12,6~mm/h: o FS em 0, 24 e 48~h e as maiores diferenças para o \var{completo}, como na
+Tabela~\ref{tab:f50}. O FS é o do nível final.}\label{tab:cdg}
+\input{tabelas/tab_cdg.tex}
+\end{table}}{}
+\IfFileExists{tabelas/tab_coluvio.tex}{%
+\begin{table}[ht]
+\centering\footnotesize\setlength{\tabcolsep}{3.5pt}
+\caption{Colúvio, 54~mm/h: o FS em 0, 24 e 48~h e as maiores diferenças para o \var{completo}, como na
+Tabela~\ref{tab:f50}. O FS é o do nível final.}\label{tab:coluvio}
+\input{tabelas/tab_coluvio.tex}
+\end{table}}{}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_cdg/figs/diferencas.pdf}
+\caption{CDG, 12,6~mm/h: as diferenças para o \var{completo} no tempo, em escala logarítmica, como na
+Figura~\ref{fig:dif}. Os picos do FS dos grãos em 6 e 30~h são saltos do nível final (Seção~\ref{sec:resolucao}).}
+\label{fig:dif_cdg}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_coluvio/figs/diferencas.pdf}
+\caption{Colúvio, 54~mm/h: as diferenças para o \var{completo} no tempo, em escala logarítmica. O pico do termo da água
+em 36~h e o do arenito em 30~h são saltos do nível final (Seção~\ref{sec:resolucao}).}\label{fig:dif_coluvio}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_cdg/figs/linhas_tempo_completo.pdf}
+\caption{CDG: o \var{completo} de 6 em 6~h, com o FS($t$) e os perfis em LC1 e LC2.}\label{fig:tempo_cdg}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_coluvio/figs/linhas_tempo_completo.pdf}
+\caption{Colúvio: o \var{completo} de 6 em 6~h, com o FS($t$) e os perfis em LC1 e LC2.}\label{fig:tempo_coluvio}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_cdg/figs/linhas_chi.pdf}
+\caption{CDG: o $\chi$ de Bishop, com o FS($t$) e os perfis em 24~h. As curvas de $\chi=S_w$ e $\chi=S_e$ se
+sobrepõem.}\label{fig:chi_cdg}
+\end{figure}
+
+\begin{figure}[p]
+\centering
+\includegraphics[width=\textwidth]{../resultados_coluvio/figs/linhas_chi.pdf}
+\caption{Colúvio: o $\chi$ de Bishop, com o FS($t$) e os perfis em 24~h. As curvas de $\chi=S_w$ e $\chi=S_e$ se
+sobrepõem.}\label{fig:chi_coluvio}
+\end{figure}
+
+\clearpage
+
+\section{Conclusões}\label{sec:conc}
+\begin{enumerate}
+\item \textbf{Termo da água:} desprezível nos três solos (cerca de $10^{-5}$ no FS), como o artigo assume.
+\item \textbf{Termo do ar:} vale de $0{,}002$ (CDG, $p_a$ até 10~kPa) a $0{,}012$ (f50, 46~kPa) no FS. No f50 e no CDG,
+sem ele o FS fica maior, contra a segurança. No colúvio, depois da chuva, fica menor, porque sem o termo entra mais
+água. O artigo já o inclui, e ele deve ficar.
+\item \textbf{$\chi$ de Bishop:} é a hipótese que mais pesa nos três solos. $\chi=S_w$ baixa o FS em $0{,}23$ (f50),
+$0{,}81$ (CDG) e $0{,}59$ (colúvio) no início, e em $0{,}05$ a $0{,}18$ em 24~h. O efeito cresce com
+$(1-S_w)\,s\tan\phi'$, e por isso é maior nos solos residuais, mais secos. As pressões quase não mudam.
+\item \textbf{Grãos:} as pressões mudam em proporção a $\Delta r=r-r_{\mathrm{quartzo}}$, nos três solos, e o FS do
+nível 0 do SRM também, fora alguns saltos. Com o $K_s$ de $1{,}5$~GPa da caulinita, o de um agregado poroso, o FS muda
+no máximo
+$1{,}2\cdot10^{-3}$, na resolução do cálculo. Com os 21~GPa de uma argila, muda de $1$ a $2\cdot10^{-5}$, o mesmo que o
+termo da água. Neste problema, mesmo um grão de argila pode ser tratado como incompressível.
+\item \textbf{O modelo (i) do artigo} reproduz o modelo completo com grãos de quartzo e $\chi=1$ a menos de
+$3\cdot10^{-5}$ no FS (f50). A diferença é o grão de quartzo. A escolha que ainda precisa de justificativa é $\chi=1$,
+e ela pesa mais nos solos residuais.
+\item \textbf{Resolução do FS:} os níveis adaptativos e o arc-length do SRM fazem o FS saltar até cerca de $10^{-3}$
+entre rodadas quase iguais. Para comparar diferenças menores, é preciso olhar também o nível 0, que usa a mesma malha
+em todas as rodadas.
+\end{enumerate}
+
+\section*{Como reproduzir}
+Na pasta de build:
+\begin{verbatim}
+cd ~/projects/neopz-master-build-release/Projects/Rahardjo2007_formulation_tests
+cmake --build ../.. --target Rahardjo2007_formulation_tests
+NP=5 PZ_THREADS=3 sh roda_todos.sh <projeto>/resultados
+SOLO=cdg NP=5 PZ_THREADS=3 sh roda_todos.sh <projeto>/resultados_cdg
+SOLO=coluvio NP=5 PZ_THREADS=3 sh roda_todos.sh <projeto>/resultados_coluvio
+\end{verbatim}
+O \texttt{roda\_todos.sh} faz três coisas:
+\begin{enumerate}
+\item roda a verificação e para se ela falhar;
+\item roda as 10 variantes, 5 de cada vez com 3 threads cada (cerca de 1~h por solo no PC de 16 núcleos);
+\item faz as figuras.
+\end{enumerate}
+A caulinita de 21~GPa fica fora do \texttt{roda\_todos.sh}. Ela roda dentro de cada pasta de resultados, com o
+\var{solo=} da pasta (\var{f50}, \var{cdg} ou \var{coluvio}):
+\begin{verbatim}
+PZ_THREADS=5 <build>/Rahardjo2007_formulation_tests variante=caulinita Ks=2.1e7 \
+    rotulo=21GPa solo=f50 > log_caulinita_21GPa.txt
+\end{verbatim}
+Depois, refazer as figuras da pasta.
+Os outros comandos, na pasta do projeto:
+\begin{itemize}
+\item para refazer só as figuras: \texttt{python3 figuras.py resultados [solo=cdg|coluvio]};
+\item para as curvas de retenção: \texttt{python3 retencao/curvas\_livro.py};
+\item para este relatório: \texttt{sh relatorio/gera.sh}, que refaz as tabelas a partir dos CSV e compila o PDF.
+\end{itemize}
+
+\section*{Referências}
+\begin{itemize}\setlength\itemsep{0pt}
+\item Carmichael, R.~S. (1989). \emph{Practical Handbook of Physical Properties of Rocks and Minerals}. CRC Press,
+Boca Raton (citado na Tab.~A.4.1 de Mavko et al., 2009).
+\item Fredlund, D.~G.; Rahardjo, H. (1993). \emph{Soil Mechanics for Unsaturated Soils}. Wiley, Nova York.
+\item Koorevaar, P.; Menelik, G.; Dirksen, C. (1983). \emph{Elements of Soil Physics}. Elsevier, Amsterdã.
+\item Mavko, G.; Mukerji, T.; Dvorkin, J. (2009). \emph{The Rock Physics Handbook}, 2.\ ed. Cambridge University Press.
+\item Rahardjo, H.; Ong, T.~H.; Rezaur, R.~B.; Leong, E.~C. (2007). Factors controlling instability of homogeneous
+soil slopes under rainfall. \emph{Journal of Geotechnical and Geoenvironmental Engineering}, 133(12), 1532--1543.
+\item Wang, H.~F. (2000). \emph{Theory of Linear Poroelasticity with Applications to Geomechanics and
+Hydrogeology}. Princeton University Press.
+\item Woeber, A.~F.; Katz, S.; Ahrens, T.~J. (1963). Elasticity of selected rocks and minerals. \emph{Geophysics},
+28, 658--663 (citado na Tab.~A.4.1 de Mavko et al., 2009).
+\end{itemize}
+
+\end{document}

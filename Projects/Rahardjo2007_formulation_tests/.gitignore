@@ -1,0 +1,8 @@
+# relatorio: auxiliares do LaTeX; scripts: bytecode
+relatorio/*.aux
+relatorio/*.log
+relatorio/*.out
+__pycache__/
+# tensoes efetivas nas linhas (1 MB por rodada, ~35 MB ao todo): saem das rodadas (README, "Como rodar");
+# as figuras e as tabelas feitas com elas estao versionadas
+resultados*/*_tensoes.csv

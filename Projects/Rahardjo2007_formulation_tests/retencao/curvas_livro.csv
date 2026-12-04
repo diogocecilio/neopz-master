@@ -1,0 +1,6 @@
+id,solo,fonte,theta_s,fx_a_kPa,fx_n,fx_m,fx_erro_max_theta,vg_alpha_1kPa,vg_n,vg_erro_max_theta,S_75kPa,ks_m_s,c_kPa,phi_graus,gama_kN_m3
+cdg,Hong Kong: completely decomposed granite (residual),"Fredlund & Rahardjo (1993), Fig. 11.83",0.4,4.774,6.321,0.2759,0.020,0.4029,1.223,0.045,0.455,7e-06,10.0,38.0,19.6
+coluvio,Hong Kong: colluvium,"Fredlund & Rahardjo (1993), Fig. 11.83",0.41,8.984,1.001,0.7232,0.010,0.1856,1.235,0.011,0.530,3e-05,10.0,35.0,19.6
+turfa,Dutch young oligotrophous peat (organic),"Fredlund & Rahardjo (1993), Fig. 3.7",0.495,1e+04,0.466,4.517,0.006,0.0659,1.107,0.022,0.849,,,,
+argila_marinha,Dutch marine clay,"Fredlund & Rahardjo (1993), Fig. 3.7",0.575,111.9,0.4247,0.7699,0.008,0.4187,1.059,0.018,0.832,,,,
+loess,Dutch silt loam derived from loess,"Fredlund & Rahardjo (1993), Fig. 3.7",0.505,79.29,0.4995,2.002,0.018,0.3031,1.183,0.036,0.586,,,,

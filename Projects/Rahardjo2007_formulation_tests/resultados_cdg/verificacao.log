@@ -1,0 +1,19 @@
+Verificacao do TUnsatCompleto (os termos do gradiente da massa especifica)
+1. Teste de Taylor do jacobiano (ordem 2 esperada; faixa nao saturada, K_w = 1000 kPa, dt = 600 s)
+        c_w      c_a  ordem min    mediana
+          0        1     2.0000     2.0001 ok
+          1        1     2.0000     2.0001 ok
+       1000        1     2.0000     2.0000 ok
+          0        0     2.0000     2.0001 ok
+          0      101     1.9999     2.0001 ok
+       1000      -99     2.0000     2.0000 ok
+2. Colunas 1D permanentes, sem gravidade (kPa; h = 0,2 e 0,1 m): o erro da media de cada vertical de nos
+   (converge com h^2) e, como informacao, o maior erro nos nos (o modo xadrez da faixa, de ordem h)
+   (com c = 1 a solucao exata se afasta da reta ate 1.250 kPa na agua e 8.260 kPa no ar)
+     fase      c  media h=0,2  media h=0,1    razao      nos h=0,1
+     agua      0    2.842e-14    2.842e-14     1.00      2.842e-14 ok
+     agua      1    1.746e-06    3.784e-07     4.61      1.018e-04 ok
+       ar      0    1.444e-07    1.444e-07     1.00      1.444e-07 ok
+       ar      1    1.117e-03    2.445e-04     4.57      1.995e-03 ok
+       ar      2    1.013e-02    2.210e-03     4.58      9.505e-03 ok
+VERIFICACAO OK
